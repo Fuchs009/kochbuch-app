@@ -168,7 +168,7 @@ const rezepte = () => Object.entries(daten.rezepte).map(([id, r]) => ({zutaten:[
 const passt = r => {
   const s = klein(ui.suche);
   return sucht(r, s)
-    && (!ui.wer.length || (r.geprueft && ui.wer.every(p => r.fuer.includes(p))))
+    && (!ui.wer.length || (r.geprueft && haus().personen.every(p => r.fuer.includes(p.id) === ui.wer.includes(p.id)))) // genau diese Personen, niemand sonst
     && (!ui.favorit || r.favorit) && (!ui.arten.length || ui.arten.some(a => r[a])) && (!ui.stand || (ui.stand === 'ja') === !!r.geprueft)
     && ui.geraete.every(g => r.geraete.includes(g)) // nur was im Rezept hinterlegt ist, bei mehreren alle
     && (!ui.zeit || (ui.zeit === 999 ? r.zeit > 60 : r.zeit <= ui.zeit))

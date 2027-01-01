@@ -54,7 +54,7 @@
         'Ihr könnt so viele antippen, wie passen. Noch ein Tipp nimmt das Zeichen wieder weg.'],
       ['lupe', 'Wie finde ich das richtige Gericht?', [
         [feld(z('lupe') + 'Nudeln'), 'Oben einen Namen oder eine Zutat eintippen. Mehrere Wörter gehen auch, zum Beispiel „Nudeln Tomate“.'],
-        [reihe(gesicht(0), gesicht(3)), '<b>Wer?</b> Nur was alle Ausgewählten mögen.'],
+        [reihe(gesicht(0), gesicht(3)), '<b>Wer?</b> Nur was genau die Ausgewählten mögen. Mag es noch jemand, erscheint es nicht.'],
         [reihe(geraet('herd'), geraet('grill')), '<b>Geräte:</b> Nur Rezepte, bei denen das Gerät hinterlegt ist. Bei mehreren müssen alle dabei sein.'],
         [reihe(sache('Kartoffeln', 'gemuese'), sache('Milch', 'kuehl')), '<b>Zutaten:</b> Nur Rezepte, in denen alle gewählten Zutaten vorkommen.'],
         [reihe(zart('vegetarisch'), zart('fisch')), '<b>Art:</b> Alles, was mindestens eins der gewählten Zeichen hat.'],
