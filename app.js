@@ -3,24 +3,28 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const klon = o => JSON.parse(JSON.stringify(o));
 const klein = s => String(s).trim().toLocaleLowerCase('de');
-const kennung = s => klein(s).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'x' + Date.now();
+const kennung = s => klein(s).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').slice(0, 80).replace(/^-|-$/g,'') || 'x' + Date.now();
 const RUBRIKEN = [['obst','Obst'],['gemuese','Gemüse & Kräuter'],['fleisch','Fleisch & Fisch'],['back','Brot & Brötchen'],['kuehl','Milch, Eier & Käse'],['vorrat','Nudeln, Reis & Vorrat'],['suess','Süßes'],['gewuerz','Gewürze'],['tk','Tiefkühl'],['trinken','Getränke'],['haushalt','Haushalt'],['sonst','Verschiedenes']];
 const ZEITEN = [[15,'15'],[30,'30'],[45,'45'],[60,'60'],[999,'Über 60']];
 const STANDARD = {personen:[{id:'papa',name:'Papa'},{id:'mama',name:'Mama'},{id:'tochter',name:'Tochter'},{id:'sohn',name:'Sohn'}], laeden:['Aldi','Marktkauf','NP','Lidl','Baugeschäft']};
 
-/* ---------- Speicher: gemeinsame Datenbank der Vorschau, sonst nur dieses Gerät ---------- */
+/* ---------- Speicher: nur dieses Gerät ---------- */
 const daten = {rezepte:{}, waren:{}, einstellungen:{}, wochenplan:{}};
 const sicher = {rezepte:{}, waren:{}, einstellungen:{}, wochenplan:{}};
-let db = null, ablage = null, laden = null, bereit = false, hinweis = '';
+let bereit = false, hinweis = '';
 const ketten = {};
-const TEST = !window.claude && location.pathname.endsWith('/test/'), ENDE = TEST ? '.test' : '', UIKEY = 'kochbuch.ansicht2' + ENDE;
+const TEST = location.pathname.endsWith('/test/'), ENDE = TEST ? '.test' : '', UIKEY = 'kochbuch.ansicht2' + ENDE;
 const lokalLesen = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const lokalSchreiben = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
-// Ohne Claude liegen die Daten in der Datenbank des Browsers, ein Eintrag je Rezept, Sache oder Tag
+// Die Daten liegen in der Datenbank des Browsers, ein Eintrag je Rezept, Sache oder Tag
 let platte = null;
 const funk = 'BroadcastChannel' in window ? new BroadcastChannel('kochbuch' + ENDE) : null;
-const aufPlatte = (art, f) => new Promise((ja, nein) => { const t = platte.transaction('daten', art), q = f(t.objectStore('daten')); t.oncomplete = () => ja(q?.result); t.onerror = t.onabort = () => nein(t.error); });
+// Handys trennen die Verbindung zur Datenbank manchmal im Hintergrund. Dann einmal neu verbinden und noch einmal versuchen.
+async function aufPlatte(art, f) {
+  const lauf = () => new Promise((ja, nein) => { const t = platte.transaction('daten', art), q = f(t.objectStore('daten')); t.oncomplete = () => ja(q?.result); t.onerror = t.onabort = () => nein(t.error); });
+  try { return await lauf(); } catch (e) { if (e?.name === 'QuotaExceededError') throw e; platte = await oeffneDb('kochbuch' + ENDE); return lauf(); }
+}
 const oeffneDb = name => new Promise((ja, nein) => { const q = indexedDB.open(name, 1); q.onupgradeneeded = () => q.result.createObjectStore('daten'); q.onsuccess = () => ja(q.result); q.onerror = () => nein(q.error); });
 async function lokalStarten() {
   try {
@@ -46,36 +50,15 @@ async function lokalSichern(c, id, wert) {
 async function testSchreiben(f) { const d = await oeffneDb('kochbuch.test'); try { await new Promise((ja, nein) => { const t = d.transaction('daten', 'readwrite'); f(t.objectStore('daten')); t.oncomplete = ja; t.onerror = t.onabort = () => nein(t.error); }); } finally { d.close(); } }
 const testLeeren = () => { localStorage.removeItem('kochbuch.entwurf.test'); return testSchreiben(s => s.clear()); };
 const testKopie = () => testSchreiben(s => { s.clear(); s.put(1, 'angelegt'); for (const c in daten) for (const [id, x] of Object.entries(daten[c])) s.put(x, c + '/' + id); });
-async function starten() {
-  if (!window.claude?.use) return lokalStarten();
-  const uhr = setTimeout(() => { hinweis = 'Die gespeicherten Daten sind gerade nicht erreichbar. Ich versuche es weiter.'; zeichnen(); }, 10000);
-  try { db = await window.claude.use('db'); } catch { db = null; }
-  window.claude.use('assets').then(a => { ablage = a; zeichnen(true); }, () => {});
-  window.claude.use('downloads').then(a => { laden = a; }, () => {});
-  if (!db) { clearTimeout(uhr); hinweis = 'Änderungen werden hier nur auf diesem Gerät gespeichert.'; return lokalStarten(); }
-  const offen = new Set(Object.keys(daten));
-  for (const c of Object.keys(daten)) db.collection(c).onSnapshot(snap => {
-    const neu = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
-    daten[c] = neu;
-    if (!snap.metadata.fromCache) {
-      if (!snap.metadata.hasPendingWrites) sicher[c] = neu;
-      offen.delete(c);
-      if (!offen.size) { bereit = true; hinweis = ''; clearTimeout(uhr); }
-    }
-    zeichnen(true);
-  }, () => { clearTimeout(uhr); bereit = false; hinweis = 'Die Verbindung zum Speicher ist weg. Bitte die Seite neu öffnen.'; zeichnen(true); });
-}
 // teil = nur diese Felder ändern, sonst ganzes Dokument ersetzen; null = löschen
 function speichern(c, id, wert, teil) {
   if (!bereit) { melden('Einen Moment, die Daten werden noch geladen.'); return false; }
   const alt = daten[c][id];
   daten[c] = {...daten[c]};
   if (wert === null) delete daten[c][id]; else daten[c][id] = teil ? {...alt, ...wert} : wert;
-  const ref = db?.doc(c + '/' + id), kopie = wert && klon(wert), ganz = wert && klon(daten[c][id]);
-  const tun = () => !db ? lokalSichern(c, id, ganz) : kopie === null ? ref.delete() : teil ? ref.update(kopie) : ref.set(kopie);
+  const ganz = wert && klon(daten[c][id]);
   const k = c + '/' + id;
-  ketten[k] = (ketten[k] || Promise.resolve()).then(tun)
-    .catch(e => { if (e?.code !== 'unavailable') throw e; return new Promise(r => setTimeout(r, 600 + Math.random() * 600)).then(tun); })
+  ketten[k] = (ketten[k] || Promise.resolve()).then(() => lokalSichern(c, id, ganz))
     .then(() => true, () => {
       daten[c] = {...daten[c]};
       if (sicher[c][id]) daten[c][id] = sicher[c][id]; else delete daten[c][id];
@@ -101,7 +84,8 @@ const merken = () => lokalSchreiben(UIKEY, {...ui, suche:'', warensuche:'', fach
 const umschalten = (liste, v) => liste.includes(v) ? liste.filter(x => x !== v) : [...liste, v];
 
 /* ---------- Mengen ---------- */
-const MEHRZAHL = {Dose:'Dosen', Packung:'Packungen', Prise:'Prisen'};
+const MEHRZAHL = {Dose:'Dosen', Packung:'Packungen', Prise:'Prisen', Scheibe:'Scheiben', Zehe:'Zehen', Glas:'Gläser', Tasse:'Tassen', Flasche:'Flaschen', Tüte:'Tüten', Tafel:'Tafeln', Stange:'Stangen', Knolle:'Knollen', Kugel:'Kugeln', Rolle:'Rollen', Blatt:'Blätter', Zweig:'Zweige', Stiel:'Stiele', Kopf:'Köpfe', Messerspitze:'Messerspitzen'};
+const EINZAHL = Object.fromEntries(Object.entries(MEHRZAHL).map(([e, m]) => [m, e]));
 const BRUCH = {0.25:'¼', 0.5:'½', 0.75:'¾'};
 function zahl(n) {
   const g = Math.floor(n), r = Math.round((n - g) * 100) / 100;
@@ -112,11 +96,11 @@ function rund(n, einheit) {
   return n >= 10 ? Math.round(n) : Math.max(.25, Math.round(n * 4) / 4);
 }
 // kg und l rechnen als g und ml, damit beim Umrechnen nichts grob gerundet wird und sich Mengen zusammenzählen lassen
-const kleinMass = (n, e) => e === 'kg' ? [n * 1000, 'g'] : e === 'l' ? [n * 1000, 'ml'] : [n, e];
+const kleinMass = (n, e) => e === 'kg' ? [n * 1000, 'g'] : e === 'l' ? [n * 1000, 'ml'] : [n, Object.hasOwn(EINZAHL, e) ? EINZAHL[e] : e];
 function menge(n, einheit, faktor = 1) {
   if (n === null || n === undefined || n === '') return einheit || '';
   [n, einheit] = kleinMass(n, einheit); n *= faktor; if (faktor !== 1) n = rund(n, einheit);
-  if (n > 1) einheit = (MEHRZAHL[einheit] || einheit || '').replace(/^gehäufter /, 'gehäufte ');
+  if (n > 1) einheit = (Object.hasOwn(MEHRZAHL, einheit) ? MEHRZAHL[einheit] : einheit || '').replace(/^gehäufter /, 'gehäufte ');
   if (n >= 1000 && einheit === 'g') return zahl(n / 1000) + ' kg';
   if (n >= 1000 && einheit === 'ml') return zahl(n / 1000) + ' l';
   return zahl(n) + (einheit ? ' ' + einheit : '');
@@ -126,21 +110,31 @@ function nameVon(x, n, f) {
   if (!x.eins || n === null || n === undefined) return x.name;
   return (f === 1 ? n : rund(n * f, x.einheit)) <= 1 ? x.eins : x.name;
 }
-const zahlLesen = s => { const t = String(s ?? '').trim().replace(',', '.'); if (!t) return null; const n = Number(t); return n > 0 ? n : NaN; };
+// Versteht auch ½, 1½, 1/2, 1 1/2 und 1.500 (tausendfünfhundert)
+function zahlLesen(s) {
+  let t = String(s ?? '').trim(); if (!t) return null;
+  t = t.replace(/[¼½¾]/, b => ({'¼':' 1/4', '½':' 1/2', '¾':' 3/4'})[b]).trim();
+  const b = t.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/); if (b) { const n = +(b[1] || 0) + b[2] / b[3]; return n > 0 && Number.isFinite(n) ? n : NaN; }
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '');
+  const n = Number(t.replace(',', '.')); return n > 0 && Number.isFinite(n) ? n : NaN;
+}
+const TEILMENGE = /^(.+?)\s+([\d.,/¼½¾]+)(?:\s*(kg|g|ml|l|TL|EL))?$/;
 function marke(innen, zutaten) {
-  const finde = n => zutaten.find(x => klein(x.name) === klein(n));
+  const finde = n => zutaten.find(x => x.name && klein(x.name) === klein(n));
   let m = innen.match(/^=\s*([\d.,]+)\s*(\S*)\s*(.*)$/);
   if (m && zahlLesen(m[1])) return {frei:true, n:zahlLesen(m[1]), einheit:m[2], text:m[3]};
   const ganz = finde(innen); if (ganz) return {x:ganz, n:ganz.menge};
-  m = innen.match(/^(.+?)\s+([\d.,]+)$/);
-  const x = m && finde(m[1]); return x && zahlLesen(m[2]) ? {x, n:zahlLesen(m[2])} : null;
+  m = innen.match(TEILMENGE);
+  const x = m && finde(m[1]), n = x && zahlLesen(m[2]); if (!n) return null;
+  // Steht die Zutat in Kilo oder Liter da, sind Zahlen ab 10 Gramm oder Milliliter: [Mehl 500] bei 1 kg Mehl
+  return {x, n, einheit:m[3] || (n >= 10 && n > x.menge && {kg:'g', l:'ml'}[x.einheit]) || x.einheit};
 }
 const schrittText = (s, zutaten, f) => String(s).split(/\[([^\]]+)\]/).map((t, i) => {
   if (!(i % 2)) return esc(t);
   const m = marke(t, zutaten); if (!m) return esc(t);
   if (m.frei) return `<span class="m">${esc(menge(m.n, m.einheit, f))}</span> ${esc(m.text)}`;
   const g = faktorVon(m.x, f);
-  return `<span class="m">${esc(menge(m.n, m.x.einheit, g))} ${esc(nameVon(m.x, m.n, g))}</span>`;
+  return `<span class="m">${esc(menge(m.n, m.einheit ?? m.x.einheit, g))} ${esc(nameVon(m.x, m.n, g))}</span>`;
 }).join('');
 
 /* ---------- Bausteine ---------- */
@@ -152,7 +146,8 @@ const liste = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und
 
 /* ---------- Rezepte ---------- */
 // Favoriten zuerst, danach alles nach dem ABC. Neue aus einer Datei stehen ganz unten, bis sie bearbeitet oder geprüft sind.
-const rezepte = () => Object.entries(daten.rezepte).map(([id, r]) => ({zutaten:[], schritte:[], geraete:[], ...r, fuer:(r.fuer || []).filter(p => haus().personen.some(x => x.id === p)), id})).sort((a, b) => !!a.neu - !!b.neu || !!b.favorit - !!a.favorit || a.titel.localeCompare(b.titel, 'de'));
+const abc = new Intl.Collator('de').compare;
+const rezepte = () => Object.entries(daten.rezepte).map(([id, r]) => ({zutaten:[], schritte:[], geraete:[], ...r, fuer:(r.fuer || []).filter(p => haus().personen.some(x => x.id === p)), id})).sort((a, b) => !!a.neu - !!b.neu || !!b.favorit - !!a.favorit || abc(a.titel, b.titel));
 const passt = (r, ohne) => {
   const s = klein(ui.suche);
   return sucht(r, s)
@@ -173,15 +168,24 @@ const zeichen = r => `<div class="zeichen">${k('pruefen', r.id, `<i class="${r.g
 const meta = r => `<div class="meta"><span>${z('uhr')}${r.geprueft ? '' : 'ca. '}${esc(r.zeit)} Min.</span>${r.geraete.filter(g => GERAET[g]).map(g => `<span>${svg48(GERAET[g].bild)}${GERAET[g].name}</span>`).join('')}</div>`;
 const koepfe = r => r.geprueft && r.fuer.length ? `<div class="koepfe" role="img" aria-label="Mögen: ${esc(liste(r.fuer.map(personName)))}">${r.fuer.map(kopf).join('')}</div>` : '';
 const FOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const fotoAdresse = f => FOTO.test(f || '') ? f : /^[\w-]{10,64}$/.test(f || '') ? '/_blob/' + f : '';
-const bildVon = r => fotoAdresse(r.foto) ? `<img class="foto" src="${fotoAdresse(r.foto)}" alt="" loading="lazy">` : gericht();
+// Jedes Foto wird nur einmal geprüft und umgewandelt. Die Seite bekommt eine kurze Adresse, sonst wird sie mit vielen Fotos träge.
+const fotoOrte = new Map();
+function fotoAdresse(f) {
+  if (!f) return '';
+  if (!fotoOrte.has(f)) { let u = ''; if (FOTO.test(f)) try { u = URL.createObjectURL(alsBlob(f)); } catch {} fotoOrte.set(f, u); }
+  return fotoOrte.get(f);
+}
+const bildVon = r => fotoAdresse(r.foto) ? `<img class="foto" src="${fotoAdresse(r.foto)}" alt="" loading="lazy" decoding="async">` : gericht();
 const kurz = r => `<div class="meta"><span>${z('uhr')}${esc(r.zeit)} Min.</span><span role="img" aria-label="${esc(r.geraete.map(g => GERAET[g]?.name).join(', '))}">${r.geraete.filter(g => GERAET[g]).map(g => svg48(GERAET[g].bild)).join('')}</span></div>`;
-const karte = r => `<div class="kartebox"><a class="karte" href="#rezept-${esc(r.id)}"><div class="bild">${bildVon(r)}</div><div class="text"><h3>${esc(r.titel)}</h3>${kurz(r)}${koepfe(r)}</div></a>${zeichen(r)}</div>`;
+// Karten außerhalb des Bildschirms werden nicht gezeichnet (content-visibility). Damit beim Neuzeichnen nichts springt, merkt sich die App ihre Höhe.
+const kartenHoehe = new Map();
+const hoehenMerken = () => document.querySelectorAll('.kartebox').forEach(e => kartenHoehe.set(e.dataset.id, e.offsetHeight));
+const karte = r => `<div class="kartebox" data-id="${esc(r.id)}"${kartenHoehe.has(r.id) ? ` style="contain-intrinsic-height:auto ${kartenHoehe.get(r.id)}px"` : ''}><a class="karte" href="#rezept-${esc(r.id)}"><div class="bild">${bildVon(r)}</div><div class="text"><h3>${esc(r.titel)}</h3>${kurz(r)}${koepfe(r)}</div></a>${zeichen(r)}</div>`;
 
 function zutatenListe() {
   const m = new Map();
   rezepte().forEach(r => r.zutaten.forEach(x => m.has(klein(x.name)) || m.set(klein(x.name), x)));
-  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  return [...m.values()].sort((a, b) => abc(a.name, b.name));
 }
 const zutatChips = () => zutatenListe().filter(x => klein(x.name).includes(klein(zutatSuche)))
   .map(x => k('f-zutat', klein(x.name), wareBild(x.name, x.kat) + esc(x.name), 'chip', gedrueckt(ui.zutaten.includes(klein(x.name))))).join('') || '<p class="hinweis">Diese Zutat kommt in keinem Rezept vor.</p>';
@@ -219,15 +223,35 @@ function rezepteListe() {
 
 // Zeitangaben im Schritt finden. Bei „1 bis 2 Minuten“ klingelt es nach der kürzeren Zeit.
 function dauern(text) {
-  const l = new Map();
-  const klar = text.replace(/\[[^\]]*\]/g, '').replace(/(\d*)\s?([¼½¾])/g, (_, g, b) => `${g || 0},${{'¼':25, '½':5, '¾':75}[b]}`);
-  for (const m of klar.matchAll(/(\d+(?:,\d+)?)(?:\s*(?:bis|-|–)\s*\d+(?:,\d+)?)?\s*(Sekunden|Sek\b|Minuten?|Min\b|Stunden?|Std\b)/gi)) {
-    const e = m[2][0].toLowerCase() === 'm' ? [60, 'Min.'] : /^se/i.test(m[2]) ? [1, 'Sek.'] : [3600, 'Std.'];
-    const n = zahlLesen(m[1]), sek = Math.round(n * e[0]); if (sek >= 30) l.set(sek, `${zahl(n)} ${e[1]}`);
+  const l = new Map(), komma = n => String(n).replace('.', ',');
+  const klar = text.replace(/\[[^\]]*\]/g, '').replace(/(\d)\.(\d)/g, '$1,$2')
+    .replace(/(?:(\d+)\s?)?([¼½¾])/g, (_, g, b) => `${g || 0},${{'¼':25, '½':5, '¾':75}[b]}`)
+    .replace(/(?:\b(\d+)\s+)?\b([1-9])\/([1-9])\b/g, (_, g, a, b) => komma(+(g || 0) + a / b))
+    .replace(/\b(?:einer?\s+)?(dreiviertel|viertel|halben?)\s*(?=stunde)/gi, (_, w) => ({d:'0,75 ', v:'0,25 ', h:'0,5 '})[w[0].toLowerCase()])
+    .replace(/\b(?:anderthalb|eineinhalb)\s+(?=stunden)/gi, '1,5 ').replace(/\beiner?\s+(?=(?:stunde|minute)\b)/gi, '1 ');
+  // Erst „1 Stunde 30 Minuten“ als eine Zeit, sonst einzelne Angaben
+  for (const m of klar.matchAll(/(\d+)\s*(?:Stunden?|Std\b\.?|h\b)\s*(?:und\s+)?(\d+)\s*(?:Minuten?|Min\b)|(\d+(?:,\d+)?)(?:\s*(?:bis|-|–)\s*\d+(?:,\d+)?)?\s*(Sekunden|Sek\b|Minuten?|Min\b|Stunden?|Std\b|h\b)/gi)) {
+    const e = !m[4] ? 1 : /^m/i.test(m[4]) ? 60 : /^se/i.test(m[4]) ? 1 : 3600, sek = m[4] ? Math.round(Number(m[3].replace(',', '.')) * e) : m[1] * 3600 + m[2] * 60;
+    if (sek >= 30 && sek <= 86400) l.set(sek, e === 60 || e === 1 && m[4] ? `${zahl(sek / e)} ${e === 60 ? 'Min.' : 'Sek.'}` : dauerName(sek));
   }
   return [...l];
 }
+function dauerName(s) {
+  const h = s / 3600; if (Number.isInteger(h * 4)) return zahl(h) + ' Std.';
+  if (h < 1) return zahl(Math.round(s / 60)) + ' Min.';
+  return `${Math.floor(h)} Std. ${zahl(Math.round(s % 3600 / 60))} Min.`;
+}
+// Zutaten mit gleicher gruppe („Für den Teig“) stehen zusammen: [[Überschrift, Zutaten], ...]
+function gruppen(zutaten) {
+  const l = []; for (const x of zutaten) { const g = x.gruppe || ''; if (!l.length || l.at(-1)[0] !== g) l.push([g, []]); l.at(-1)[1].push(x); }
+  return l.length ? l : [['', []]];
+}
 const zielPortionen = r => portionen[r.id] || ui.wer.length || r.portionen;
+// Der Link darf auch mit www. anfangen oder in einem Text stehen
+function quelleZeigen(q) {
+  if (!q) return ''; const l = q.match(/(?:https?:\/\/|www\.)[^\s<>"]+/i)?.[0].replace(/[.,;:!?)]+$/, '');
+  return (l && l === q.trim() ? '' : `<p class="hinweis" style="margin-top:12px">Quelle: ${esc(q)}</p>`) + (l ? `<p style="margin-top:12px"><a class="link" href="${esc(/^www/i.test(l) ? 'https://' + l : l)}" target="_blank" rel="noopener">Original-Rezept ansehen</a></p>` : '');
+}
 function rezeptSeite(id) {
   const r = rezepte().find(x => x.id === id);
   if (!r) return `<p class="leer">${bereit ? 'Dieses Rezept gibt es nicht mehr.' : 'Das Rezept wird geladen …'}</p>`;
@@ -240,15 +264,15 @@ function rezeptSeite(id) {
   <div class="zwei-sp"><section><h2>Zutaten</h2>
   <div class="portion"><span>Für wie viele?</span><div>${k('weniger', id, z('minus'), 'rund', `aria-label="Eine Person weniger" ${n <= 1 ? 'disabled style="opacity:.35"' : ''}`)}<b>${n}</b>${k('mehr', id, z('plus'), 'rund', 'aria-label="Eine Person mehr"')}</div>
   <div class="schnell${haus().personen.length > 4 ? ' sechs' : ''}">${Array.from({length:Math.max(4, haus().personen.length)}, (_, i) => i + 1).map(x => k('fuer-n', id + '|' + x, x, '', `${gedrueckt(n === x)} aria-label="Für ${x} ${x === 1 ? 'Person' : 'Personen'}"`)).join('')}</div></div>
-  <ul class="zut">${r.zutaten.map(x => { const g = faktorVon(x, f); return `<li>${wareBild(x.name, x.kat)}<b>${esc(menge(x.menge, x.einheit, g))}</b><span>${esc(nameVon(x, x.menge, g))}</span></li>`; }).join('')}</ul>
+  ${gruppen(r.zutaten).map(([t, l]) => `${t ? `<h3 class="zgruppe">${esc(t)}</h3>` : ''}<ul class="zut">${l.map(x => { const g = faktorVon(x, f); return `<li>${wareBild(x.name, x.kat)}<b>${esc(menge(x.menge, x.einheit, g))}</b><span>${esc(nameVon(x, x.menge, g))}</span></li>`; }).join('')}</ul>`).join('')}
   <div style="margin-top:16px">${k('einkaufen', id, z('wagen') + 'Fehlt etwas?', 'knopf breit')}</div><div style="margin-top:8px">${k('einplanen', id, z('kalender') + 'In den Wochenplan', 'knopf zwei breit')}</div></section>
   <section><div class="zeile"><h2>So geht’s</h2>${k('timer-eigen', id, 'Eigener Timer', 'link')}</div>${f !== 1 ? `<p class="hinweis" style="margin-top:8px">Mengen sind umgerechnet. Die Garzeit kann abweichen.</p>` : ''}
   <ol class="schritte">${r.schritte.map((s, i) => `<li>${k('schritt', i, `<i>${fertig.includes(i) ? z('ok') : i + 1}</i><span>${schrittText(s, r.zutaten, f)}</span>`, '', gedrueckt(fertig.includes(i)))}${dauern(s).map(([sek, t]) => k('timer', sek + '|' + i, z('uhr') + t, 'chip timerknopf', `aria-label="Timer ${t} starten"`)).join('')}</li>`).join('')}</ol>
-  ${r.notiz ? `<p class="notiz" style="margin-top:14px">${esc(r.notiz)}</p>` : ''}${/^https:\/\//.test(r.quelle || '') ? `<p style="margin-top:12px"><a class="link" href="${esc(r.quelle)}" target="_blank" rel="noopener">Original-Rezept ansehen</a></p>` : r.quelle ? `<p class="hinweis" style="margin-top:12px">Quelle: ${esc(r.quelle)}</p>` : ''}</section></div></article>`;
+  ${r.notiz ? `<p class="notiz" style="margin-top:14px">${esc(r.notiz)}</p>` : ''}${quelleZeigen(r.quelle)}</section></div></article>`;
 }
 
 /* ---------- Einkauf ---------- */
-const waren = () => Object.entries(daten.waren).map(([id, w]) => ({mengen:[], laeden:[], ...w, id})).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+const waren = () => Object.entries(daten.waren).map(([id, w]) => ({mengen:[], laeden:[], ...w, id})).sort((a, b) => abc(a.name, b.name));
 // Ein Laden, den es in den Einstellungen nicht mehr gibt, zählt nicht. Sonst fände man die Sache bei keinem Laden.
 const imLaden = w => !ui.laden || w.laeden.includes(ui.laden) || !w.laeden.some(l => haus().laeden.includes(l));
 // anzahl und notiz (Größe) sind die übliche Menge und bleiben immer. diesmal und extra gelten nur für diesen Einkauf.
@@ -305,14 +329,16 @@ const einheitRein = e => /^stück$/i.test((e || '').trim()) ? '' : (e || '').tri
 const EINHEITEN = [['g','Gramm (g)'],['kg','Kilo (kg)'],['ml','Milliliter (ml)'],['l','Liter (l)'],['TL','TL'],['gehäufter TL','gehäufter TL'],['EL','EL'],['gehäufter EL','gehäufter EL'],['','Stück'],['Prise','Prise'],['Bund','Bund'],['Dose','Dose'],['Packung','Packung']];
 function einheitFeld(x, i) {
   if (x.frei) return `<div class="frei"><input id="e-ze${i}" data-f="zutaten.${i}.einheit" value="${esc(x.einheit)}" placeholder="Einheit" aria-label="Eigene Einheit">${k('e-liste', i, z('runter'), 'rund', 'aria-label="Zurück zur Auswahl"')}</div>`;
-  const eigene = [...new Set([...rezepte(), entwurf].flatMap(r => r.zutaten.filter(y => !y.frei).map(y => y.einheit || '')))].filter(e => !EINHEITEN.some(y => y[0] === e) && !/^stück$/i.test(e) && (e !== 'etwas' || x.einheit === e)).sort((a, b) => a.localeCompare(b, 'de'));
+  const eigene = [...new Set([...rezepte(), entwurf].flatMap(r => nurZutaten(r.zutaten).filter(y => !y.frei).map(y => y.einheit || '')))].filter(e => !EINHEITEN.some(y => y[0] === e) && !/^stück$/i.test(e) && (e !== 'etwas' || x.einheit === e)).sort((a, b) => a.localeCompare(b, 'de'));
   return `<select id="e-ze${i}" data-f="zutaten.${i}.einheit" aria-label="Einheit">${[...EINHEITEN, ...eigene.map(e => [e, e])].map(([v, n]) => `<option value="${esc(v)}" ${(x.einheit || '') === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="*">Andere eintippen …</option></select>`;
 }
+// Im Entwurf ist eine Überschrift eine eigene Zeile {kopf:'Für den Teig'}, gespeichert steht sie als gruppe bei jeder Zutat.
+const istKopf = x => x.kopf !== undefined, nurZutaten = l => l.filter(x => !istKopf(x));
 const leererEntwurf = () => ({id:null, titel:'', zeit:'30', portionen:'4', geraete:[], quelle:'', notiz:'', zutaten:[{name:'',menge:'',einheit:'g',kat:'sonst'}], schritte:['']});
 function bearbeitenStart(id) {
   const {foto, fuer, geprueft, favorit, bild, ...r} = daten.rezepte[id] || {}; for (const a of ARTEN) delete r[a];
   entwurf = r.titel ? {...leererEntwurf(), ...klon(r), id} : leererEntwurf();
-  entwurf.zutaten = entwurf.zutaten.map(x => ({...x, einheit:einheitRein(x.einheit), menge: x.menge == null ? '' : String(x.menge).replace('.', ',')}));
+  entwurf.zutaten = gruppen(entwurf.zutaten).flatMap(([t, l], i) => [...(t || i ? [{kopf:t}] : []), ...l.map(({gruppe, ...x}) => ({...x, einheit:einheitRein(x.einheit), menge: x.menge == null ? '' : String(x.menge).replace('.', ',')}))]);
   urstand = JSON.stringify(entwurf);
 }
 // Felder zeigen immer den ganzen Text. Die Höhe des Rahmens steht beim Messen fest, sonst springt die Seite.
@@ -354,20 +380,31 @@ function bearbeitenSeite() {
   <div>${langfeld('titel','Wie heißt das Gericht?',e.titel)}<p id="e-doppelt" class="doppelt" role="status">${nameVergeben(e.titel, e.id) ? DOPPELT : ''}</p></div>
   <div class="paar">${feld('zeit','Minuten',e.zeit,'inputmode="numeric"')}${feld('portionen','Für wie viele Personen?',e.portionen,'inputmode="numeric"')}</div>
   <div><span class="lab">Welche Geräte braucht ihr?</span><div class="kacheln drei">${Object.entries(GERAET).map(([id, g]) => k('e-geraet', id, svg48(g.bild) + g.name, 'kachel', gedrueckt(e.geraete.includes(id)))).join('')}</div></div>
-  <div><h3>Zutaten</h3>${e.zutaten.map((x, i) => `<div class="zedit">${zeilenfeld('e-zn' + i, x.name, `data-f="zutaten.${i}.name" placeholder="Zutat" aria-label="Zutat"`)}${k('e-zut-weg', i, z('muell'), 'rund', 'aria-label="Zutat löschen"')}
+  <div><h3>Zutaten</h3>${e.zutaten.map((x, i) => istKopf(x) ? `${i ? zutatDazu(i) : ''}<div class="zedit kopfzeile">${zeilenfeld('e-zk-' + i, x.kopf, `data-f="zutaten.${i}.kopf" placeholder="zum Beispiel Für den Teig" aria-label="Überschrift"`)}<div>${i ? k('e-kopf-hoch', i, z('hoch'), 'rund', 'aria-label="Überschrift nach oben"') : ''}${k('e-zut-weg', i, z('muell'), 'rund', 'aria-label="Überschrift löschen"')}</div></div>` : `<div class="zedit">${zeilenfeld('e-zn' + i, x.name, `data-f="zutaten.${i}.name" placeholder="Zutat" aria-label="Zutat"`)}${k('e-zut-weg', i, z('muell'), 'rund', 'aria-label="Zutat löschen"')}
    <div class="reihe"><input id="e-zm${i}" data-f="zutaten.${i}.menge" value="${esc(x.menge)}" placeholder="Menge" aria-label="Menge" inputmode="decimal">${einheitFeld(x, i)}<select id="e-zk${i}" data-f="zutaten.${i}.kat" aria-label="Rubrik">${RUBRIKEN.map(([id, n]) => `<option value="${id}" ${x.kat === id ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
    <label class="haken"><input type="checkbox" id="e-zv${i}" data-f="zutaten.${i}.vorrat" ${x.vorrat ? 'checked' : ''}><span>Haben wir meistens zu Hause</span></label></div>`).join('')}
-   <p style="margin-top:10px">${k('e-zut-neu','',z('plus') + 'Zutat dazu','knopf zwei')}</p></div>
+   <div class="zeile" style="margin-top:10px">${k('e-zut-neu', e.zutaten.length, z('plus') + 'Zutat dazu', 'knopf zwei')}${k('e-kopf-neu', '', 'Überschrift dazu', 'link')}</div></div>
   <div><h3>Schritte</h3><p class="hinweis" style="margin-top:6px">[Milch] zeigt die ganze Menge, [Milch 100] nur einen Teil.</p>
    ${e.schritte.map((s, i) => `<div class="zedit"><textarea id="e-s${i}" data-f="schritte.${i}" aria-label="Schritt ${i + 1}" placeholder="Schritt ${i + 1}">${esc(s)}</textarea><div>${i ? k('e-s-hoch', i, z('hoch'), 'rund', 'aria-label="Schritt nach oben"') : ''}${k('e-s-weg', i, z('muell'), 'rund', 'aria-label="Schritt löschen"')}</div>
-   <details class="klein"><summary>Zutat mit Menge einfügen</summary><div class="chips">${e.zutaten.filter(x => x.name.trim()).map(x => k('e-marke', i + '|' + x.name.trim(), esc(x.name.trim()), 'chip')).join('')}</div></details></div>`).join('')}
+   <details class="klein"><summary>Zutat mit Menge einfügen</summary><div class="chips">${markenChips(i)}</div></details></div>`).join('')}
    <p style="margin-top:10px">${k('e-s-neu','',z('plus') + 'Schritt dazu','knopf zwei')}</p></div>
   <label><span>Tipp oder Notiz</span><textarea id="e-notiz" data-f="notiz">${esc(e.notiz)}</textarea></label>
   ${langfeld('quelle','Woher ist das Rezept? (Link oder Name)',e.quelle)}
   <div class="zeile">${k('e-sichern','',z('ok') + 'Rezept speichern','knopf')}${e.id ? k('e-loeschen', e.id, 'Rezept löschen', 'link') : ''}</div></div>`;
 }
+// Kommt eine Zutat zweimal vor, steht beim zweiten Mal die Menge mit in der Klammer: [Zucker 50 g]
+function markenChips(i) {
+  const schon = new Set();
+  return nurZutaten(entwurf.zutaten).filter(x => x.name.trim()).map(x => {
+    const n = x.name.trim(), zwei = schon.has(klein(n)), v = zwei && zahlLesen(x.menge) ? `${n} ${zahl(zahlLesen(x.menge))}${/^(kg|g|ml|l|TL|EL)$/.test(x.einheit) ? ' ' + x.einheit : ''}` : n;
+    schon.add(klein(n)); return k('e-marke', i + '|' + v, esc(v), 'chip');
+  }).join('');
+}
+const zutatDazu = i => `<p style="margin-top:10px">${k('e-zut-neu', i, z('plus') + 'Zutat dazu', 'knopf zwei')}</p>`;
 const freieRezeptId = titel => { const x = kennung(titel); let n = x, i = 2; while (daten.rezepte[n]) n = x + '-' + i++; return n; };
-function entwurfSichern() {
+let schreibt = false;
+async function entwurfSichern() {
+  if (schreibt) return;
   const e = klon(entwurf), id = e.id || freieRezeptId(e.titel);
   e.titel = e.titel.trim();
   if (!e.titel) return melden('Das Rezept braucht noch einen Namen.');
@@ -375,17 +412,28 @@ function entwurfSichern() {
   if (e.titel !== daten.rezepte[id]?.titel && nameVergeben(e.titel, e.id)) { $('#e-titel')?.focus(); return melden(DOPPELT + ' Bitte einen anderen wählen.'); }
   e.zeit = Math.round(zahlLesen(e.zeit)); e.portionen = Math.round(zahlLesen(e.portionen));
   if (!e.zeit || !e.portionen) return melden('Bitte Minuten und Personen als Zahl eintragen.');
-  e.zutaten = e.zutaten.filter(x => x.name.trim()).map(({frei, ...x}) => ({...x, name:x.name.trim(), einheit:einheitRein(x.einheit), menge:zahlLesen(x.menge)}));
+  const ohne = e.zutaten.findIndex(x => !istKopf(x) && !x.name.trim() && String(x.menge ?? '').trim());
+  if (ohne >= 0) { $('#e-zn' + ohne)?.focus(); return melden('Bei einer Zutat fehlt noch der Name.'); }
+  let gruppe = '';
+  e.zutaten = e.zutaten.flatMap(({frei, ...x}) => {
+    if (istKopf(x)) { gruppe = x.kopf.trim().slice(0, 80); return []; }
+    return x.name.trim() ? [{...x, name:x.name.trim(), einheit:einheitRein(x.einheit), menge:zahlLesen(x.menge), ...(gruppe ? {gruppe} : {})}] : [];
+  });
   const falsch = e.zutaten.find(x => Number.isNaN(x.menge));
-  if (falsch) return melden(`Die Menge bei „${falsch.name}“ ist keine Zahl.`);
+  if (falsch) return melden(`Die Menge bei „${falsch.name}“ ist keine einzelne Zahl.`);
   e.schritte = e.schritte.map(s => s.trim()).filter(Boolean);
   for (const [i, s] of e.schritte.entries()) for (const m of s.matchAll(/\[([^\]]+)\]/g))
     if (!marke(m[1], e.zutaten)) return melden(`In Schritt ${i + 1} steht [${m[1]}]. Das fehlt bei den Zutaten.`);
   // Foto, Stern und Geprüft können sich inzwischen geändert haben, es zählt der jetzige Stand
   Object.assign(e, {geprueft:false, fuer:[]}, nurFelder(daten.rezepte[id] || {}, ['geprueft','fuer','favorit',...ARTEN,'foto','beispiel']));
   delete e.id; delete e.neu;
-  if (!speichern('rezepte', id, e)) return;
-  entwurf = null; delete portionen[id]; delete erledigt[id]; location.hash = 'rezept-' + id; melden('Gespeichert.');
+  // Erst wenn es wirklich gespeichert ist, darf der getippte Text weg
+  schreibt = true;
+  try {
+    if (!speichern('rezepte', id, e)) return;
+    if (!await ketten['rezepte/' + id]) return melden('Das konnte nicht gespeichert werden. Euer Text steht noch hier. Ist der Speicher vom Handy voll?');
+  } finally { schreibt = false; }
+  entwurf = null; entwurfMerken(); delete portionen[id]; delete erledigt[id]; location.hash = 'rezept-' + id; melden('Gespeichert.');
 }
 
 /* ---------- Fenster ---------- */
@@ -424,8 +472,10 @@ const gehoert = (m, q, von) => m.q ? m.q === q : m.von === von;
 function kaufFenster(unter, posten, q, von) {
   bl = {posten, q, von};
   const schonDa = p => { const w = wareNamens(p.name); return w && w.erledigt && w.mengen.some(m => gehoert(m, q, von)); };
+  // Was aus diesem Rezept oder Plan schon im Wagen liegt, bleibt angehakt. Sonst flöge es beim zweiten Mal wieder heraus.
+  const liegtDa = p => { const w = wareNamens(p.name); return w && w.imWagen && !w.erledigt && w.mengen.some(m => gehoert(m, q, von)); };
   oeffnen('Was fehlt euch?', `<p class="hinweis">${unter} Hakt an, was ihr braucht. Rechts steht, was das Rezept braucht. In den Wagen kommt eure übliche Menge.</p>
-  <div class="wahl">${posten.map((p, i) => `<label><input type="checkbox" id="k-${i}" value="${i}" ${p.vorrat || schonDa(p) ? '' : 'checked'}>${wareBild(p.name, p.kat)}<span>${esc(p.name)}</span><span>${esc(p.mengen.map(m => menge(m.menge, m.einheit)).filter(Boolean).join(' + '))}</span></label>`).join('')}</div>
+  <div class="wahl">${posten.map((p, i) => `<label><input type="checkbox" id="k-${i}" value="${i}" ${liegtDa(p) || !p.vorrat && !schonDa(p) ? 'checked' : ''}>${wareBild(p.name, p.kat)}<span>${esc(p.name)}</span><span>${esc(p.mengen.map(m => menge(m.menge, m.einheit)).filter(Boolean).join(' + '))}</span></label>`).join('')}</div>
   <label class="haken"><input type="checkbox" id="k-eil"><span>Das ist eilig</span></label>`, k('k-rein', '', z('wagen') + 'In den Einkaufswagen', 'knopf'));
 }
 function einkaufenFenster(id) {
@@ -505,10 +555,10 @@ function schickenFenster() {
 const mengenName = x => [menge(x.menge, x.einheit), nameVon(x, x.menge, 1)].filter(Boolean).join(' ');
 const schrittKlar = (s, r) => { const d = document.createElement('div'); d.innerHTML = schrittText(s, r.zutaten, 1); return d.textContent; };
 const rezeptKurz = r => `${r.portionen} ${r.portionen === 1 ? 'Person' : 'Personen'}, ${r.geprueft ? '' : 'ca. '}${r.zeit} Minuten`;
-const rezeptText = r => [`*${r.titel}*\n${rezeptKurz(r)}`, r.zutaten.length && 'Zutaten:\n' + r.zutaten.map(x => '• ' + mengenName(x)).join('\n'), r.schritte.length && 'So geht’s:\n' + r.schritte.map((s, i) => `${i + 1}. ${schrittKlar(s, r)}`).join('\n'), r.notiz, r.quelle && 'Quelle: ' + r.quelle].filter(Boolean).join('\n\n');
+const rezeptText = r => [`*${r.titel}*\n${rezeptKurz(r)}`, r.zutaten.length && 'Zutaten:\n' + gruppen(r.zutaten).map(([t, l]) => (t ? `_${t}_\n` : '') + l.map(x => '• ' + mengenName(x)).join('\n')).join('\n'), r.schritte.length && 'So geht’s:\n' + r.schritte.map((s, i) => `${i + 1}. ${schrittKlar(s, r)}`).join('\n'), r.notiz, r.quelle && 'Quelle: ' + r.quelle].filter(Boolean).join('\n\n');
 function rezeptDatei(r, foto) {
   const {id, foto:_, fuer, geprueft, favorit, beispiel, neu, bild, ...rein} = r;
-  return dateiKopf(r.titel) + `<h1>${esc(r.titel)}</h1><div class="rezept">${foto ? `<img id="bild" src="${foto}" alt="">` : gericht()}<p>${esc(rezeptKurz(r))}</p><h2>Zutaten</h2><ul>${r.zutaten.map(x => `<li>${esc(mengenName(x))}</li>`).join('')}</ul><h2>So geht’s</h2><ol>${r.schritte.map(s => `<li>${esc(schrittKlar(s, r))}</li>`).join('')}</ol>${r.notiz ? `<p>${esc(r.notiz)}</p>` : ''}${r.quelle ? `<p>Quelle: ${esc(r.quelle)}</p>` : ''}<p>Ins eigene Kochbuch kommt das Rezept über das Plus bei den Rezepten und „Rezept aus Datei holen“.</p></div>` + dateiDaten('kochbuch-rezept', {app:'kochbuch', version:1, art:'rezept', rezept:rein});
+  return dateiKopf(r.titel) + `<h1>${esc(r.titel)}</h1><div class="rezept">${foto ? `<img id="bild" src="${foto}" alt="">` : gericht()}<p>${esc(rezeptKurz(r))}</p><h2>Zutaten</h2>${gruppen(r.zutaten).map(([t, l]) => `${t ? `<p><b>${esc(t)}</b></p>` : ''}<ul>${l.map(x => `<li>${esc(mengenName(x))}</li>`).join('')}</ul>`).join('')}<h2>So geht’s</h2><ol>${r.schritte.map(s => `<li>${esc(schrittKlar(s, r))}</li>`).join('')}</ol>${r.notiz ? `<p>${esc(r.notiz)}</p>` : ''}${r.quelle ? `<p>Quelle: ${esc(r.quelle)}</p>` : ''}<p>Ins eigene Kochbuch kommt das Rezept über das Plus bei den Rezepten und „Rezept aus Datei holen“.</p></div>` + dateiDaten('kochbuch-rezept', {app:'kochbuch', version:1, art:'rezept', rezept:rein});
 }
 function rezeptSchicken(id) {
   const r = rezepte().find(x => x.id === id);
@@ -535,7 +585,7 @@ async function rezepteNehmen() {
   bl = {};
   for (const {foto, ...r} of wahl) {
     const titel = freierTitel(r.titel), id = freieRezeptId(titel); let bild;
-    if (foto && fotoGeht()) try { bild = await fotoAblegen(alsBlob(foto)); } catch {}
+    if (foto) try { bild = await fotoAblegen(alsBlob(foto)); } catch {}
     if (!speichern('rezepte', id, {...r, titel, beispiel:false, geprueft:false, fuer:[], neu:true, ...(bild ? {foto:bild} : {})})) break;
     neu.push(id);
   }
@@ -548,34 +598,30 @@ async function ankunftNehmen(ziel) {
   if (!ankunft) return; const {r, foto} = ankunft; ankunft = null;
   if (!ziel) r.titel = freierTitel(r.titel); const id = ziel || freieRezeptId(r.titel);
   const alt = daten.rezepte[id], neu = {...nurFelder(alt || {}, ARTEN), ...r, beispiel:false, geprueft:false, fuer:[], neu:!alt || !!alt.neu, ...nurFelder(alt || {}, ['favorit', 'foto'])};
-  if (foto && fotoGeht()) try { neu.foto = await fotoAblegen(alsBlob(foto)); } catch {}
+  if (foto) try { neu.foto = await fotoAblegen(alsBlob(foto)); } catch {}
   if (!speichern('rezepte', id, neu)) return;
-  if (alt?.foto && alt.foto !== neu.foto && db) fotoLoeschen('rezepte/' + id, alt.foto);
   delete erledigt[id]; delete portionen[id]; if (blatt.open) blatt.close();
   if (ort() === 'rezept-' + id) zeichnen(); else location.hash = 'rezept-' + id;
-  melden('Das Rezept ist in eurem Kochbuch.', alt && !db ? 'Rückgängig' : '', () => speichern('rezepte', id, alt));
+  melden('Das Rezept ist in eurem Kochbuch.', alt ? 'Rückgängig' : '', () => speichern('rezepte', id, alt));
 }
 async function rezeptDateiSchicken(id) { const r = rezepte().find(x => x.id === id); dateiSchicken(`rezept-${id}.html`, rezeptDatei(r, await fotoText(r.foto).catch(() => ''))); }
 async function dateiSchicken(name, text) {
   try {
-    if (window.claude?.use) {
-      if (!laden) return melden('Dateien gehen in dieser Ansicht nicht. Bitte die WhatsApp-Nachricht nehmen.');
-      await laden.save({filename:name, data:text}); blatt.close(); return melden('Datei gespeichert. Jetzt in WhatsApp als Dokument anhängen.');
-    }
     const f = new File([text], name, {type:'text/html'});
     if (navigator.canShare?.({files:[f]})) { await navigator.share({files:[f]}); blatt.close(); return; }
     herunterladen(name, text, 'text/html'); blatt.close(); melden('Datei gespeichert. Jetzt in WhatsApp als Dokument anhängen.');
-  } catch (e) { if (e?.name !== 'AbortError' && e?.code !== 'declined') melden(e?.code === 'host_unavailable' ? 'Die Claude-App kann hier keine Dateien speichern. Bitte die WhatsApp-Nachricht nehmen.' : 'Das hat nicht geklappt. Bitte die WhatsApp-Nachricht nehmen.'); }
+  } catch (e) { if (e?.name !== 'AbortError') melden('Das hat nicht geklappt. Bitte die WhatsApp-Nachricht nehmen.'); }
 }
 function herunterladen(name, text, typ) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:typ})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 // Geschickte Liste: es kommt nur etwas dazu, nichts geht verloren. Zweimal einlesen verdoppelt nichts.
+const liste2 = l => l.slice(0, 4).join(', ') + (l.length > 4 ? ` und ${l.length - 4} mehr` : '');
 async function listeHolen(liste) {
-  const vorher = [], neu = [], gleich = (a, b) => (a.q || a.von || '') === (b.q || b.von || '') && a.einheit === b.einheit;
-  for (const x of liste) if (x.foto) try { if (wareNamens(x.name)?.foto || !fotoGeht()) throw 0; x.foto = await fotoAblegen(alsBlob(x.foto)); } catch { delete x.foto; }
+  const vorher = [], neu = [], gepackt = [], gleich = (a, b) => (a.q || a.von || '') === (b.q || b.von || '') && a.einheit === b.einheit;
+  for (const x of liste) if (x.foto) try { if (wareNamens(x.name)?.foto) throw 0; x.foto = await fotoAblegen(alsBlob(x.foto)); } catch { delete x.foto; }
   for (const x of liste) {
     const w = wareNamens(x.name);
     if (!w) { const id = freieKennung(x.name); if (!speichern('waren', id, {...x, erledigt:false, selbst:!x.mengen.length || !!x.notiz || !!x.anzahl})) return; vorher.push([id, null]); neu.push(x.name); continue; }
-    if (w.imWagen && w.erledigt) continue;
+    if (w.imWagen && w.erledigt) { gepackt.push(w); continue; }
     const alt = klon(daten.waren[w.id]), da = w.imWagen;
     // Die eigene übliche Menge bleibt. Ist noch keine da, kommt sie aus der Liste. Was abweicht, gilt nur für diesen Einkauf.
     const eigen = w.anzahl || w.notiz ? {anzahl:w.anzahl || 0, notiz:w.notiz || ''} : {anzahl:x.anzahl, notiz:x.notiz}, schon = da && w.extra || '';
@@ -589,8 +635,9 @@ async function listeHolen(liste) {
   }
   ui.korb = 'wagen'; ui.laden = ''; ui.eilig = false; merken();
   if (einkaufsort()) zeichnen(); else location.hash = 'einkauf';
-  if (!neu.length) return melden('Alles davon habt ihr schon auf der Liste.');
-  melden(`Neu dazu: ${neu.slice(0, 4).join(', ')}${neu.length > 4 ? ` und ${neu.length - 4} mehr` : ''}`, 'Rückgängig', () => vorher.forEach(([id, a]) => speichern('waren', id, a)));
+  const schonRein = gepackt.length ? `Schon eingepackt: ${liste2(gepackt.map(w => w.name))}.` : '';
+  if (!neu.length) return gepackt.length ? melden((gepackt.length < liste.length ? 'Alles andere habt ihr schon auf der Liste. ' : '') + schonRein, 'Noch einmal kaufen', () => gepackt.forEach(w => speichern('waren', w.id, {erledigt:false}, true))) : melden('Alles davon habt ihr schon auf der Liste.');
+  melden(`Neu dazu: ${liste2(neu)}${schonRein && '. ' + schonRein}`, 'Rückgängig', () => vorher.forEach(([id, a]) => speichern('waren', id, a)));
 }
 
 /* ---------- Wochenplan ---------- */
@@ -657,13 +704,15 @@ function einplanenFenster(id) {
 const TKEY = 'kochbuch.timer' + ENDE;
 let timer = (lokalLesen(TKEY) || []).filter(t => t && (t.rest || t.ende > Date.now() - 3600000)), ton = null, wach = null, klingel = 0;
 const uhrzeit = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+// Ton geht erst nach einer Berührung. Nach einem Neuladen holt ihn der nächste Tipp zurück.
+const tonAn = () => { try { ton ||= new (window.AudioContext || window.webkitAudioContext)(); if (ton.state !== 'running') ton.resume()?.catch(() => {}); } catch {} };
 function timerStart(sek, name) {
-  try { ton ||= new (window.AudioContext || window.webkitAudioContext)(); ton.resume(); } catch {}
+  tonAn();
   timer.push({id:Date.now() + '' + timer.length, name, ende:Date.now() + sek * 1000}); timerZeigen();
 }
 function piepen() {
   navigator.vibrate?.([300, 150, 300]);
-  if (ton?.state !== 'running') return;
+  if (ton?.state !== 'running') return tonAn();
   [0, .25, .5].forEach(v => { const o = ton.createOscillator(), g = ton.createGain(), t = ton.currentTime + v; o.frequency.value = 880; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.4, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .2); o.connect(g).connect(ton.destination); o.start(t); o.stop(t + .22); });
 }
 function timerZeigen() {
@@ -685,6 +734,7 @@ async function wachHalten() {
   wachFragt = false; if (!sollWach()) wach?.release();
 }
 document.addEventListener('pointerdown', () => { beruehrt = Date.now(); wachHalten(); });
+document.addEventListener('click', () => { if (timer.length) tonAn(); }, true);
 setInterval(wachHalten, 60000);
 function timerTick() {
   let laut = false;
@@ -745,28 +795,22 @@ async function verkleinern(datei, max, guete, r = {x:0, y:0, w:1, h:1}) {
 const alsText = blob => new Promise((ja, nein) => { const l = new FileReader(); l.onload = () => ja(l.result); l.onerror = nein; l.readAsDataURL(blob); });
 // Gespeichertes Foto als Text mit Bilddaten, für Dateien zum Mitnehmen
 async function fotoText(f) {
-  if (!fotoAdresse(f)) return ''; if (f.startsWith('data:')) return f;
-  const a = await fetch(fotoAdresse(f)); if (!a.ok) throw 0; const b = await alsText(await a.blob()); if (!FOTO.test(b)) throw 0; return b;
+  return fotoAdresse(f) ? f : '';
 }
 const alsBlob = d => { const b = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], {type:d.slice(5, d.indexOf(';'))}); };
 // Gibt den Wert zurück, der im Rezept gespeichert wird
-const fotoAblegen = async blob => db ? (await ablage.upload(blob)).id : alsText(blob);
-const fotoGeht = () => !db || ablage;
-async function fotoLoeschen(pfad, alt) {
-  const ok = await ketten[pfad];
-  if (ok && ablage && alt && !alt.startsWith('data:') && ![...Object.values(daten.rezepte), ...Object.values(daten.waren)].some(r => r.foto === alt)) ablage.delete(alt).catch(() => {});
-}
+const fotoAblegen = blob => alsText(blob);
+const fotoZurueck = (id, foto) => daten.rezepte[id] && speichern('rezepte', id, {foto}, true);
 async function fotoNehmen(id, datei) {
   if (!bereit) return melden('Einen Moment, die Daten werden noch geladen.');
-  if (!fotoGeht()) return melden('Fotos kann hier nur der Besitzer speichern.');
   let blob; try { const teil = await zuschneiden(datei, 8 / 5); if (!teil) return; melden('Das Foto wird gespeichert …'); blob = await verkleinern(datei, 1400, .8, teil); } catch { return melden('Dieses Bild lässt sich nicht öffnen. Bitte ein anderes nehmen.'); }
   try {
     const foto = await fotoAblegen(blob), alt = daten.rezepte[id]?.foto;
     if (!daten.rezepte[id] || !speichern('rezepte', id, {foto}, true)) return;
-    zeichnen(true); melden('Foto gespeichert.'); if (alt) fotoLoeschen('rezepte/' + id, alt);
-  } catch (e) { melden(fotoFehler(e)); }
+    zeichnen(true); melden('Foto gespeichert.', alt && 'Rückgängig', () => fotoZurueck(id, alt));
+  } catch { melden(FOTOFEHLER); }
 }
-const fotoFehler = e => e?.code === 'quota_or_state' ? 'Der Speicher für Fotos ist voll.' : 'Das Foto konnte nicht gespeichert werden. Bitte noch einmal versuchen.';
+const FOTOFEHLER = 'Das Foto konnte nicht gespeichert werden. Bitte noch einmal versuchen.';
 // Foto einer Einkaufssache: klein reicht, damit Speicher und verschickte Listen klein bleiben
 async function wareFoto(datei) {
   const b = bl;
@@ -777,12 +821,10 @@ let sichertGerade = false;
 async function wareSichern(w, rein) {
   const b = bl, alt = b.id ? daten.waren[b.id]?.foto || '' : ''; if (sichertGerade) return;
   if (b.neu) {
-    if (!fotoGeht()) return melden('Fotos kann hier nur der Besitzer speichern.');
-    sichertGerade = true; try { w.foto = await fotoAblegen(b.neu); } catch (e) { return melden(fotoFehler(e)); } finally { sichertGerade = false; }
+    sichertGerade = true; try { w.foto = await fotoAblegen(b.neu); } catch { return melden(FOTOFEHLER); } finally { sichertGerade = false; }
   } else if (b.foto !== alt) w.foto = '';
   const ok = b.id ? speichern('waren', b.id, w, true) : speichern('waren', freieKennung(w.name), {...w, imWagen:rein, selbst:rein, dringend:rein && w.dringend, erledigt:false, ...LEER});
   if (!ok) return;
-  if (b.id && alt && w.foto !== undefined) fotoLoeschen('waren/' + b.id, alt);
   if (!b.id) { ui.warensuche = ''; ui.auf = [...new Set([...ui.auf, w.kat])]; }
   if (blatt.open) blatt.close(); zeichnen(); merken(); melden(b.id ? 'Gespeichert.' : `${rein ? 'In den Wagen gelegt' : 'In der Liste gespeichert'}: ${w.name}`);
 }
@@ -795,7 +837,7 @@ const teilWahl = (a, liste, gewaehlt, zahl) => `<div class="teile">${liste.map((
 let einbau = null, appDa = false;
 const APPKEY = 'kochbuch.installiert', APFEL = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const istApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-const einbauen = () => !window.claude && !TEST && !istApp() && !appDa && !lokalLesen(APPKEY) && (einbau || APFEL || /Android/.test(navigator.userAgent));
+const einbauen = () => !TEST && !istApp() && !appDa && !lokalLesen(APPKEY) && (einbau || APFEL || /Android/.test(navigator.userAgent));
 const einbauKnopf = () => k('einbauen', '', z('runterladen') + 'App installieren', 'knopf');
 const installTeil = () => einbauen() ? `<section><h2>Als App aufs Handy</h2>${einbauKnopf()}</section>` : '';
 const installVorn = () => einbauen() ? `<div class="einbau"><p>Das Kochbuch als App auf dem Startbildschirm</p>${einbauKnopf()}</div>` : '';
@@ -805,7 +847,7 @@ const hinweisVorn = () => angefangen() ? `<div class="einbau"><p>${esc(entwurfNa
 // 30 Tage nach der letzten Sicherung (oder dem ersten Start) wird erinnert, „später“ heißt eine Woche
 const SKEY = 'kochbuch.sicherung', TAG = 864e5, sicherung = () => lokalLesen(SKEY) || {};
 if (!sicherung().ab) lokalSchreiben(SKEY, {...sicherung(), ab:Date.now() + 30 * TAG});
-const sichernFaellig = () => !window.claude && !TEST && bereit && sicherung().ab < Date.now();
+const sichernFaellig = () => !TEST && bereit && sicherung().ab < Date.now();
 const sichernText = () => { const d = sicherung().zuletzt; return `${d ? 'Zuletzt gesichert am ' + new Date(d).toLocaleDateString('de') + '. ' : ''}Bewahrt die Datei auch außerhalb dieses Geräts auf.`; };
 function installHilfe() {
   oeffnen('App installieren', `<ol class="weg">${(APFEL ? ['Diese Seite in Safari öffnen.', 'Auf „Teilen“ tippen, das Viereck mit dem Pfeil nach oben. Ist es nicht zu sehen, zuerst auf die drei Punkte tippen.', '„Zum Home-Bildschirm“ wählen. Dafür eventuell nach unten wischen.', 'Oben rechts auf „Hinzufügen“ tippen.']
@@ -814,18 +856,18 @@ function installHilfe() {
 const installNeu = () => { if (['mehr', 'rezepte'].includes(ort()) && bereit) zeichnen(); };
 function mehrSeite() {
   const h = hausEntwurf || haus(), viele = h.personen.length;
-  return `<div class="form mehr"><section><h2>Daten sichern</h2>${window.claude || TEST ? '' : `<p class="hinweis">${sichernText()}</p>`}${teilWahl('s', TEILE, sichern)}${k('sichern', '', z('runterladen') + 'Datei speichern', 'knopf breit')}</section>
-  <section id="zurueckholen"><h2>Daten zurückholen</h2>${datei ? `<p class="hinweis">Sicherung vom ${esc(datei.vom)}. Gleiche Einträge werden ersetzt, alles andere bleibt.</p>${teilWahl('h', TEILE.filter(t => datei.teile[t[0]]), holen, id => Object.keys(datei.teile[id]).length)}<div class="zeile">${k('holen', '', z('ok') + 'Zurückholen', 'knopf')}${k('holen-nein', '', 'Abbrechen', 'link')}</div>`
+  return `<div class="form mehr"><section><h2>Daten sichern</h2>${TEST ? '' : `<p class="hinweis">${sichernText()}</p>`}${teilWahl('s', TEILE, sichern)}${k('sichern', '', z('runterladen') + 'Datei speichern', 'knopf breit')}</section>
+  <section id="zurueckholen"><h2>Daten zurückholen</h2>${datei ? `<p class="hinweis">Sicherung vom ${esc(datei.vom)}. Was gleich heißt, wird ersetzt. Alles andere bleibt.</p>${teilWahl('h', TEILE.filter(t => datei.teile[t[0]]), holen, id => Object.keys(datei.teile[id]).length)}<div class="zeile">${k('holen', '', z('ok') + 'Zurückholen', 'knopf')}${k('holen-nein', '', 'Abbrechen', 'link')}</div>`
     : `<label class="knopf zwei breit dateiwahl">${z('hochladen')}Sicherungsdatei auswählen<input type="file" id="datei" accept=".html,.htm,.json,text/html,application/json"></label>`}</section>
   ${installTeil()}<section><h2>Läden und Namen</h2><label><span>Läden, mit Komma getrennt</span>${zeilenfeld('s-laeden', hausEntwurf ? h.laeden : h.laeden.join(', '))}</label>
-  <div class="paar">${h.personen.map((p, i) => `<div class="person"><label><span>Person ${i + 1}</span><input id="s-p${i}" value="${esc(p.name)}" maxlength="40" placeholder="Name"></label>${viele > 1 ? k('s-weg', i, z('muell'), 'rund leise', `aria-label="${esc(p.name || 'Person ' + (i + 1))} entfernen"`) : ''}</div>`).join('')}</div>${viele < MAXPERSONEN ? k('s-dazu', '', z('plus') + 'Person dazu', 'knopf zwei') : '<p class="hinweis">Mehr als 12 Personen gehen nicht.</p>'}${k('s-sichern', '', z('ok') + 'Speichern', 'knopf')}</section>
-  ${window.claude ? '' : `<section><h2>Diese App</h2><p class="hinweis">Version ${esc(VERSION)}</p><div class="paar">${k('update', '', 'Update suchen', 'knopf zwei')}${k('neues', '', 'Was ist neu?', 'knopf zwei')}</div>
-  <p class="recht-zeile">${k('recht', 'impressum', 'Impressum', 'link')}${k('recht', 'datenschutz', 'Datenschutz', 'link')}${k('weiter', '', 'Weiterleiten', 'link')}</p></section>`}</div>`;
+  <div class="paar">${h.personen.map((p, i) => `<div class="person"><label><span>Person ${i + 1}</span><input id="s-p${i}" value="${esc(p.name)}" maxlength="40" placeholder="Name"></label>${viele > 1 ? k('s-weg', i, z('muell'), 'rund leise', `aria-label="${esc(p.name || 'Person ' + (i + 1))} entfernen"`) : ''}</div>`).join('')}</div>${viele < MAXPERSONEN ? k('s-dazu', '', z('plus') + 'Person dazu', 'knopf zwei') : '<p class="hinweis">Mehr als 12 Personen gehen nicht.</p>'}<div class="zeile">${k('s-sichern', '', z('ok') + 'Speichern', 'knopf')}${hausGeaendert() ? k('s-verwerfen', '', 'Verwerfen', 'link') : ''}</div></section>
+  <section><h2>Diese App</h2><p class="hinweis">Version ${esc(VERSION)}</p><div class="paar">${k('update', '', 'Update suchen', 'knopf zwei')}${k('neues', '', 'Was ist neu?', 'knopf zwei')}</div>
+  <p class="recht-zeile">${k('recht', 'impressum', 'Impressum', 'link')}${k('recht', 'datenschutz', 'Datenschutz', 'link')}${k('weiter', '', 'Weiterleiten', 'link')}</p></section></div>`;
 }
 // Personen und Läden werden erst mit „Speichern“ übernommen, bis dahin stehen sie im Entwurf
 const MAXPERSONEN = 12; let hausEntwurf = null;
 function hausLesen() {
-  hausEntwurf = {laeden:$('#s-laeden').value, personen:(hausEntwurf || haus()).personen.map((p, i) => ({...p, name:$('#s-p' + i).value}))};
+  if ($('#s-laeden')) hausEntwurf = {laeden:$('#s-laeden').value, personen:(hausEntwurf || haus()).personen.map((p, i) => ({...p, name:$('#s-p' + i).value}))};
   return hausEntwurf;
 }
 const SACHFELDER = ['name','kat','laeden','anzahl','notiz'], nurFelder = (o, f) => Object.fromEntries(f.filter(x => o[x] !== undefined).map(x => [x, o[x]]));
@@ -848,24 +890,22 @@ async function sicherungBauen(wahl) {
 async function sichernTun() {
   if (!bereit) return melden('Einen Moment, die Daten werden noch geladen.');
   if (!sichern.length) return melden('Bitte mindestens eine Sache ankreuzen.');
-  if (window.claude?.use && !laden) return melden('Speichern geht in dieser Ansicht nicht. Bitte den Link im Browser öffnen.');
   melden('Die Sicherung wird vorbereitet …');
   const [s, fehlt] = await sicherungBauen(sichern), text = JSON.stringify(s), name = `kochbuch-sicherung-${s.datum}.json`;
   try {
-    if (laden) await laden.save({filename:name, data:text});
-    else herunterladen(name, text, 'application/json');
-    if (!TEST && !fehlt && ['rezepte', 'fotos', 'angaben'].every(t => sichern.includes(t))) { lokalSchreiben(SKEY, {zuletzt:Date.now(), ab:Date.now() + 30 * TAG}); if (ort() === 'mehr' && !hausEntwurf) zeichnen(); }
+    herunterladen(name, text, 'application/json');
+    if (!TEST && !fehlt && ['rezepte', 'fotos', 'angaben'].every(t => sichern.includes(t))) { lokalSchreiben(SKEY, {zuletzt:Date.now(), ab:Date.now() + 30 * TAG}); if (ort() === 'mehr') zeichnen(); }
     melden(fehlt ? `Gesichert, aber ${fehlt} ${fehlt === 1 ? 'Foto fehlt' : 'Fotos fehlen'}.` : 'Die Sicherung ist gespeichert.');
-  } catch (e) { melden(e?.code === 'declined' ? 'Es wurde nichts gespeichert.' : e?.code === 'host_unavailable' ? 'Die Claude-App kann hier keine Dateien speichern. Bitte den Link im Browser öffnen.' : 'Die Datei konnte nicht gespeichert werden.'); }
+  } catch { melden('Die Datei konnte nicht gespeichert werden.'); }
 }
 // Alles aus einer Datei wird geprüft und auf bekannte Felder begrenzt
-const txt = (x, n = 300) => typeof x === 'string' ? x.slice(0, n) : '', reihe = x => Array.isArray(x) ? x : [], plus = (x, sonst) => Number.isFinite(x) && x > 0 ? x : sonst;
+const txt = (x, n = 2000) => typeof x === 'string' ? x.slice(0, n) : '', reihe = x => Array.isArray(x) ? x : [], plus = (x, sonst) => Number.isFinite(x) && x > 0 ? x : sonst;
 const katOk = x => RUBRIKEN.some(r => r[0] === x) ? x : 'sonst', texte = x => reihe(x).filter(y => typeof y === 'string' && y.trim()).map(y => y.slice(0, 80));
 const stk = x => Math.min(999, Math.round(plus(x, 0)));
 const bildFeld = w => typeof w.foto === 'string' && FOTO.test(w.foto) ? {foto:w.foto} : {};
 const PRUEF = {
-  rezepte:r => txt(r.titel).trim() && {titel:txt(r.titel), zeit:plus(r.zeit, 30), portionen:plus(r.portionen, 4), geraete:reihe(r.geraete).filter(g => Object.hasOwn(GERAET, g)), notiz:txt(r.notiz, 3000), quelle:txt(r.quelle, 1000), beispiel:!!r.beispiel, ...(r.neu ? {neu:true} : {}), ...Object.fromEntries(ARTEN.filter(a => typeof r[a] === 'boolean').map(a => [a, r[a]])), schritte:reihe(r.schritte).map(s => txt(s, 5000)).filter(Boolean),
-    zutaten:reihe(r.zutaten).filter(x => x && txt(x.name).trim()).map(x => ({name:txt(x.name), menge:plus(x.menge, null), einheit:txt(x.einheit, 30), kat:katOk(x.kat), ...(x.vorrat ? {vorrat:true} : {}), ...(x.fest ? {fest:true} : {}), ...(txt(x.eins) ? {eins:txt(x.eins)} : {})}))},
+  rezepte:r => txt(r.titel).trim() && {titel:txt(r.titel), zeit:plus(r.zeit, 30), portionen:plus(r.portionen, 4), geraete:reihe(r.geraete).filter(g => Object.hasOwn(GERAET, g)), notiz:txt(r.notiz, 100000), quelle:txt(r.quelle, 10000), beispiel:!!r.beispiel, ...(r.neu ? {neu:true} : {}), ...Object.fromEntries(ARTEN.filter(a => typeof r[a] === 'boolean').map(a => [a, r[a]])), schritte:reihe(r.schritte).map(s => txt(s, 100000)).filter(Boolean),
+    zutaten:reihe(r.zutaten).filter(x => x && txt(x.name).trim()).map(x => ({name:txt(x.name), menge:plus(x.menge, null), einheit:txt(x.einheit, 30), kat:katOk(x.kat), ...(x.vorrat ? {vorrat:true} : {}), ...(x.fest ? {fest:true} : {}), ...(txt(x.gruppe).trim() ? {gruppe:txt(x.gruppe, 80).trim()} : {}), ...(txt(x.eins) ? {eins:txt(x.eins)} : {})}))},
   fotos:f => typeof f === 'string' && FOTO.test(f) && f,
   angaben:a => ({fuer:texte(a.fuer), geprueft:!!a.geprueft, favorit:!!a.favorit, beispiel:!!a.beispiel}),
   sachen:w => txt(w.name).trim() && {name:txt(w.name), kat:katOk(w.kat), laeden:texte(w.laeden), ...('anzahl' in w ? {anzahl:stk(w.anzahl)} : {}), ...('notiz' in w ? {notiz:txt(w.notiz)} : {}), ...bildFeld(w)},
@@ -896,7 +936,7 @@ async function dateiLesen(f) {
     if (d?.app !== 'kochbuch' || !d.teile) throw 0;
     const teile = {};
     for (const [t] of TEILE) if (d.teile[t] && typeof d.teile[t] === 'object') {
-      const o = {}; for (const [id, x] of Object.entries(d.teile[t])) if (/^[a-zA-Z0-9-]{1,150}$/.test(id) && x && (t !== 'wochenplan' || /^\d{4}-\d\d-\d\d$/.test(id)) && (t !== 'einstellungen' || id === 'haushalt')) { const y = PRUEF[t](x); if (y) o[id] = y; }
+      const o = {}; for (const [id, x] of Object.entries(d.teile[t])) if (/^[a-zA-Z0-9-]{1,2000}$/.test(id) && x && (t !== 'wochenplan' || /^\d{4}-\d\d-\d\d$/.test(id)) && (t !== 'einstellungen' || id === 'haushalt')) { const y = PRUEF[t](x); if (y) o[id] = y; }
       if (Object.keys(o).length) teile[t] = o;
     }
     if (!Object.keys(teile).length) throw 0;
@@ -904,36 +944,63 @@ async function dateiLesen(f) {
     $('#zurueckholen').scrollIntoView();
   } catch { melden('Diese Datei gehört nicht zum Kochbuch.'); }
 }
+// Gleich ist, was gleich heißt. Dieselbe Kennung kann auf einem anderen Handy ein anderes Rezept sein, das darf hier nichts überschreiben.
+function zuordnen(ids, neu, da, frei) {
+  const ziel = new Map(), weg = new Set(), g = s => klein(s).replace(/\s+/g, ' '), nimm = (id, z) => { ziel.set(id, z); weg.add(z); };
+  for (const id of ids) if (da[id] && (!neu(id) || g(neu(id)) === g(da[id]))) nimm(id, id);
+  for (const id of ids) if (!ziel.has(id)) { const z = Object.keys(da).find(x => !weg.has(x) && g(da[x]) === g(neu(id) || '')); if (z) nimm(id, z); }
+  for (const id of ids) if (!ziel.has(id)) { let z = id, n = 2; while (da[z] || weg.has(z) || z !== id && ids.includes(z)) z = `${id}-${n++}`; nimm(id, z); }
+  return id => ziel.get(id) || id;
+}
 let holtGerade = false;
 async function holenTun() {
   if (holtGerade) return; if (!bereit) return melden('Einen Moment, die Daten werden noch geladen.');
   if (!holen.length) return melden('Bitte mindestens eine Sache ankreuzen.');
-  const T = Object.fromEntries(holen.map(t => [t, datei.teile[t]])), plan = [], ohne = new Set();
-  const gibt = id => daten.rezepte[id] || T.rezepte?.[id];
+  const T = Object.fromEntries(holen.map(t => [t, datei.teile[t]])), plan = [], ohne = new Set(), D = datei.teile, namen = (c, f) => Object.fromEntries(Object.entries(daten[c]).map(([id, x]) => [id, x[f]]));
+  const rIds = [...new Set(['rezepte', 'angaben', 'fotos'].flatMap(t => Object.keys(D[t] || {})))], wIds = [...new Set(['sachen', 'wagen'].flatMap(t => Object.keys(D[t] || {})))];
+  const rZiel = zuordnen(rIds, id => D.rezepte?.[id]?.titel, namen('rezepte', 'titel')), wZiel = zuordnen(wIds, id => (D.sachen?.[id] || D.wagen?.[id])?.name, namen('waren', 'name'));
+  const gibt = id => daten.rezepte[rZiel(id)] || T.rezepte?.[id];
   // Je Eintrag nur einmal schreiben: Rezept, Foto und Angaben kommen zusammen
   for (const id of new Set([...Object.keys(T.rezepte || {}), ...Object.keys(T.angaben || {}), ...Object.keys(T.fotos || {})])) {
     if (!gibt(id)) { ohne.add(id); continue; }
-    plan.push(['rezepte', id, async () => {
-      const alt = daten.rezepte[id] || {fuer:[], geprueft:false}, neu = {...nurFelder(alt, ['fuer','geprueft','foto','favorit',...ARTEN]), ...(T.rezepte?.[id] || alt), ...(T.angaben?.[id] || {})};
-      if (T.fotos?.[id]) { if (!fotoGeht()) throw 0; if (alt.foto !== T.fotos[id]) neu.foto = await fotoAblegen(alsBlob(T.fotos[id])); }
+    plan.push(['rezepte', rZiel(id), async () => {
+      const alt = daten.rezepte[rZiel(id)] || {fuer:[], geprueft:false}, neu = {...nurFelder(alt, ['fuer','geprueft','foto','favorit',...ARTEN]), ...(T.rezepte?.[id] || alt), ...(T.angaben?.[id] || {})};
+      if (T.fotos?.[id]) neu.foto = T.fotos[id];
       return neu;
     }]);
   }
-  for (const id of new Set([...Object.keys(T.sachen || {}), ...Object.keys(T.wagen || {})])) plan.push(['waren', id, async () => {
-    const {foto, ...sache} = T.sachen?.[id] || {}, alt = daten.waren[id]?.foto, neu = {...{imWagen:false, erledigt:false, dringend:false, notiz:'', mengen:[]}, ...daten.waren[id], ...sache, ...(T.wagen?.[id] || {})};
-    if (foto && foto !== alt) { if (!fotoGeht()) throw 0; neu.foto = await fotoAblegen(alsBlob(foto)); } else if (alt) neu.foto = alt; else delete neu.foto;
+  for (const id of new Set([...Object.keys(T.sachen || {}), ...Object.keys(T.wagen || {})])) plan.push(['waren', wZiel(id), async () => {
+    const {foto, ...sache} = T.sachen?.[id] || {}, da = daten.waren[wZiel(id)], alt = da?.foto, neu = {...{imWagen:false, erledigt:false, dringend:false, notiz:'', mengen:[]}, ...da, ...sache, ...(T.wagen?.[id] || {})};
+    if (foto) neu.foto = foto; else if (alt) neu.foto = alt; else delete neu.foto;
     return neu;
   }]);
-  for (const c of ['wochenplan', 'einstellungen']) for (const [id, x] of Object.entries(T[c] || {})) plan.push([c, id, async () => x]);
+  for (const c of ['wochenplan', 'einstellungen']) for (const [id, x] of Object.entries(T[c] || {})) plan.push([c, id, async () => c === 'wochenplan' ? {essen:x.essen.map(e => {
+    if (!e.rezept) return e; const z = D.rezepte?.[e.rezept] ? rZiel(e.rezept) : e.rezept; return {...e, rezept:z};
+  })} : x]);
   holtGerade = true; let gut = 0, schlecht = 0;
   for (const [c, id, f] of plan) {
     melden(`Wird zurückgeholt: ${gut + schlecht + 1} von ${plan.length}`);
-    try { const alt = daten[c][id]?.foto, neu = await f(); if (!speichern(c, id, neu) || !await ketten[c + '/' + id]) throw 0; gut++; if (alt && alt !== neu.foto) fotoLoeschen(c + '/' + id, alt); } catch { schlecht++; }
+    try { const neu = await f(); if (!speichern(c, id, neu) || !await ketten[c + '/' + id]) throw 0; gut++; } catch { schlecht++; }
   }
+  if (T.einstellungen) hausEntwurf = null;
   // Filter auf Personen oder Läden, die es nach dem Zurückholen nicht mehr gibt, ließen sich nicht abwählen
   ui.wer = ui.wer.filter(id => haus().personen.some(p => p.id === id)); if (!haus().laeden.includes(ui.laden)) ui.laden = ''; merken();
   holtGerade = false; if (!schlecht) datei = null; zeichnen();
   melden(schlecht ? `${schlecht} von ${plan.length} Einträgen fehlen noch. Bitte noch einmal versuchen.` : ohne.size ? `Zurückgeholt. ${ohne.size} Angaben passten zu keinem Rezept.` : 'Alles ist zurückgeholt.');
+}
+
+const laedenVon = e => [...new Set(e.laeden.split(',').map(s => s.trim()).filter(Boolean))];
+const hausGeaendert = () => !!hausEntwurf && JSON.stringify([laedenVon(hausEntwurf), hausEntwurf.personen.map(p => [p.id, p.name.trim()])]) !== JSON.stringify([haus().laeden, haus().personen.map(p => [p.id, p.name])]);
+function hausSichern() {
+  const e = hausLesen(), alt = haus(), laeden = laedenVon(e);
+  const personen = e.personen.map(p => ({...p, name:p.name.trim() || alt.personen.find(x => x.id === p.id)?.name || ''})).filter(p => p.name);
+  if (!personen.length) { melden('Mindestens eine Person braucht einen Namen.'); return; }
+  if (!speichern('einstellungen', 'haushalt', {personen, laeden})) return;
+  hausEntwurf = null; ui.wer = ui.wer.filter(id => personen.some(p => p.id === id)); if (!laeden.includes(ui.laden)) ui.laden = ''; zeichnen(); melden('Gespeichert.');
+  // An derselben Stelle steht ein anderer Name: vielleicht nur umbenannt, dann sollen die Sachen mitziehen
+  const paare = laeden.length === alt.laeden.length ? alt.laeden.map((l, i) => [l, laeden[i]]).filter(([a, n]) => !laeden.includes(a) && !alt.laeden.includes(n) && waren().some(w => w.laeden.includes(a))) : [];
+  if (!paare.length) return;
+  bl = {paare}; oeffnen('Laden umbenannt?', `<p>Sollen die Sachen mit umziehen?</p><div class="wahl umzug">${paare.map(([a, n], i) => `<label><input type="checkbox" value="${i}" checked><span>${esc(a)} heißt jetzt ${esc(n)}</span></label>`).join('')}</div>`, k('zu', '', 'Nein, anderer Laden', 'knopf zwei') + k('laden-umzug', '', z('ok') + 'Ja', 'knopf'));
 }
 
 /* ---------- Meldung mit Rückgängig ---------- */
@@ -947,7 +1014,7 @@ function melden(text, knopf, tun) {
 blatt.addEventListener('close', () => document.body.append(MELDUNG));
 
 /* ---------- Zeichnen ---------- */
-const ort = () => decodeURIComponent(location.hash.slice(1)) || 'rezepte';
+const ort = () => { try { return decodeURIComponent(location.hash.slice(1)) || 'rezepte'; } catch { return 'rezepte'; } };
 // listeHoehe: Stelle in der Rezeptliste, damit man nach einem Rezept dort weiterschaut. Der Browser soll nicht selbst scrollen.
 let letzter = '', listeHoehe = 0; history.scrollRestoration = 'manual';
 const einkaufsort = () => ort() === 'einkauf';
@@ -965,6 +1032,7 @@ const tab = (h, i, t, mehr = '') => `<a href="#${h}" ${o === h || h === 'rezepte
   const warn = hinweis && bereit || hinweis && Object.keys(daten.rezepte).length ? `<p class="notiz" style="margin-bottom:16px">${esc(hinweis)}</p>` : '';
   const fest = SEITEN[o] === rezepteListe || !SEITEN[o] && !o.startsWith('rezept-'); document.body.classList.toggle('fest', fest);
   if (letzter === 'rezepte' && o !== letzter) listeHoehe = scrollY;
+  hoehenMerken();
   const hoehe = scrollY, box = $('#inhalt'), felder = form || o === 'mehr'; if (felder) box.style.minHeight = box.offsetHeight + 'px';
   $('#oben').innerHTML = (fest ? rezepteOben : OBEN[o])?.() || '';
   $('#inhalt').innerHTML = warn + (o.startsWith('rezept-') ? rezeptSeite(o.slice(7)) : (SEITEN[o] || rezepteListe)());
@@ -974,7 +1042,7 @@ const tab = (h, i, t, mehr = '') => `<a href="#${h}" ${o === h || h === 'rezepte
   if (letzter !== o) { scrollTo(0, o === 'rezepte' ? listeHoehe : 0); letzter = o; }
   else if (sel && !innen) { const e = $(sel); e?.focus({preventScroll:true}); if (pos != null && e?.setSelectionRange) try { e.setSelectionRange(pos, pos); } catch {} }
 }
-const nurListe = () => { $('#inhalt').innerHTML = einkaufsort() ? einkaufListe() : rezepteListe(); };
+const nurListe = () => { hoehenMerken(); $('#inhalt').innerHTML = einkaufsort() ? einkaufListe() : rezepteListe(); };
 
 /* ---------- Bedienung ---------- */
 const tun = {
@@ -1040,12 +1108,11 @@ const tun = {
   'w-loeschen':id => { const alt = klon(daten.waren[id]); if (!speichern('waren', id, null)) return 1; blatt.close(); melden(`Gelöscht: ${alt.name}`, 'Rückgängig', () => speichern('waren', id, alt)); },
   's-dazu':() => { const e = hausLesen(); if (e.personen.length < MAXPERSONEN) e.personen.push({id:'p' + Date.now().toString(36) + e.personen.length, name:''}); zeichnen(); $('#s-p' + (e.personen.length - 1)).focus(); return 1; },
   's-weg':i => { hausLesen().personen.splice(+i, 1); },
-  's-sichern':() => {
-    const e = hausLesen(), alt = haus().personen, laeden = [...new Set(e.laeden.split(',').map(s => s.trim()).filter(Boolean))];
-    const personen = e.personen.map(p => ({...p, name:p.name.trim() || alt.find(x => x.id === p.id)?.name || ''})).filter(p => p.name);
-    if (!personen.length) { melden('Mindestens eine Person braucht einen Namen.'); return 1; }
-    if (!speichern('einstellungen', 'haushalt', {personen, laeden})) return 1;
-    hausEntwurf = null; ui.wer = ui.wer.filter(id => personen.some(p => p.id === id)); if (!laeden.includes(ui.laden)) ui.laden = ''; melden('Gespeichert.');
+  's-sichern':() => { hausSichern(); return 1; }, 's-verwerfen':() => { hausEntwurf = null; },
+  'laden-umzug':() => {
+    const neu = new Map([...blatt.querySelectorAll('.umzug input:checked')].map(x => bl.paare[x.value]));
+    for (const w of waren()) if (w.laeden.some(l => neu.has(l)) && !speichern('waren', w.id, {laeden:[...new Set(w.laeden.map(l => neu.get(l) || l))]}, true)) return 1;
+    blatt.close(); melden('Gespeichert.');
   },
   einbauen:() => { const e = einbau; if (!e) { installHilfe(); return 1; } einbau = null; e.prompt(); },
   sichern:() => { sichernTun(); return 1; }, 'sichern-spaeter':() => { lokalSchreiben(SKEY, {...sicherung(), ab:Date.now() + 7 * TAG}); }, holen:() => { holenTun(); return 1; }, 'holen-nein':() => { datei = null; },
@@ -1081,10 +1148,12 @@ const tun = {
   't-los':() => { const n = zahlLesen($('#t-min').value); if (!n || n > 1440) { melden('Bitte die Minuten als Zahl eintragen.'); return 1; } timerStart(Math.round(n * 60), bl.name); blatt.close(); return 1; },
   't-pause':id => { const t = timer.find(x => x.id === id); if (t.rest) { t.ende = Date.now() + t.rest; delete t.rest; } else if (t.ende > Date.now()) t.rest = t.ende - Date.now(); timerZeigen(); return 1; },
   't-weg':id => { timer = timer.filter(x => x.id !== id); timerZeigen(); return 1; },
-  'foto-weg':id => { const alt = daten.rezepte[id].foto; if (speichern('rezepte', id, {foto:''}, true)) { fotoLoeschen('rezepte/' + id, alt); melden('Foto entfernt.'); } },
+  'foto-weg':id => { const alt = daten.rezepte[id].foto; if (speichern('rezepte', id, {foto:''}, true)) melden('Foto entfernt.', 'Rückgängig', () => fotoZurueck(id, alt)); },
   meld:() => { const f = meldTun; MELDUNG.innerHTML = ''; f?.(); },
   'e-geraet':v => { entwurf.geraete = umschalten(entwurf.geraete, v); },
-  'e-zut-neu':() => { entwurf.zutaten.push({name:'',menge:'',einheit:'g',kat:'sonst'}); zeichnen(); $('#e-zn' + (entwurf.zutaten.length - 1)).focus(); return 1; },
+  'e-zut-neu':i => { entwurf.zutaten.splice(+i, 0, {name:'',menge:'',einheit:'g',kat:'sonst'}); zeichnen(); $('#e-zn' + i).focus(); return 1; },
+  'e-kopf-neu':() => { entwurf.zutaten.push({kopf:''}); zeichnen(); $('#e-zk-' + (entwurf.zutaten.length - 1)).focus(); return 1; },
+  'e-kopf-hoch':i => { const l = entwurf.zutaten; [l[i - 1], l[i]] = [l[i], l[i - 1]]; zeichnen(); ($(`[data-a="e-kopf-hoch"][data-v="${i - 1}"]`) || $('#e-zk-' + (i - 1))).focus(); return 1; },
   'e-liste':i => { const x = entwurf.zutaten[i]; delete x.frei; x.einheit = einheitRein(x.einheit); },
   'e-zut-weg':i => { entwurf.zutaten.splice(i, 1); },
   'e-s-neu':() => { entwurf.schritte.push(''); zeichnen(); $('#e-s' + (entwurf.schritte.length - 1)).focus(); return 1; },
@@ -1111,6 +1180,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.classList.contains('eine') && /[\r\n]/.test(t.value)) { const i = t.selectionStart; t.value = t.value.replace(/\r?\n/g, ' '); t.setSelectionRange(i, i); }
   if (t.tagName === 'TEXTAREA') wachsen(t);
+  if (t.id === 's-laeden' || /^s-p\d+$/.test(t.id)) hausLesen();
   if (t.id === 'suche') { ui.suche = t.value; nurListe(); scrollTo(0, 0); }
   if (t.id === 'pl-suche') blatt.querySelector('.rezwahl').innerHTML = planRezepte(t.value);
   if (t.id === 'warensuche') { ui.warensuche = t.value; nurListe(); }
@@ -1128,6 +1198,7 @@ let breite = innerWidth; addEventListener('resize', () => { if (breite !== inner
 document.fonts?.ready.then(alleWachsen);
 // Foto nicht erreichbar: die Zeichnung springt ein
 document.addEventListener('error', e => { const t = e.target; if (t.matches?.('img.foto')) t.outerHTML = gericht(); else if (t.matches?.('img.wfoto')) t.outerHTML = wareBild(t.dataset.name, t.dataset.kat); }, true);
+const markenNeu = () => entwurf.schritte.forEach((s, i) => { const f = $('#e-s' + i)?.closest('.zedit').querySelector('.chips'); if (f) f.innerHTML = markenChips(i); });
 // Zutat umbenannt: die Platzhalter in den Schritten ziehen mit um
 document.addEventListener('focusin', e => { if (/^zutaten\.\d+\.name$/.test(e.target.dataset?.f)) e.target.dataset.vorher = e.target.value; });
 document.addEventListener('change', e => {
@@ -1136,13 +1207,14 @@ document.addEventListener('change', e => {
   if ((q.id === 'w-foto' || q.id === 'w-foto-wahl') && q.files[0]) { wareFoto(q.files[0]); q.value = ''; return; }
   if (['datei', 'liste', 'rezept-datei'].includes(q.id) && q.files[0]) { dateiLesen(q.files[0]); q.value = ''; return; }
   if (q.dataset?.teil) { const l = umschalten(q.dataset.teil === 's' ? sichern : holen, q.value); if (q.dataset.teil === 's') sichern = l; else holen = l; return; }
-  const t = e.target; if (!entwurf || !/^zutaten\.\d+\.name$/.test(t.dataset?.f)) return;
+  const t = e.target; if (!entwurf || !/^zutaten\.\d+\.(name|menge|einheit)$/.test(t.dataset?.f)) return;
+  if (!t.dataset.f.endsWith('.name')) return markenNeu();
   const alt = (t.dataset.vorher || '').trim(), neu = t.value.trim(), x = entwurf.zutaten[t.dataset.f.split('.')[1]];
   if (alt !== neu) delete x.eins;
-  const rest = entwurf.zutaten.some(y => klein(y.name) === klein(alt));
-  if (alt && neu && !rest) entwurf.schritte = entwurf.schritte.map(s => s.replace(/\[([^\]]+)\]/g, (g, i) => klein(i) === klein(alt) ? `[${neu}]` : klein(i).startsWith(klein(alt) + ' ') && /^[\d.,]+$/.test(i.slice(alt.length).trim()) ? `[${neu}${i.slice(alt.length)}]` : g));
+  const rest = nurZutaten(entwurf.zutaten).some(y => klein(y.name) === klein(alt));
+  if (alt && neu && !rest) entwurf.schritte = entwurf.schritte.map(s => s.replace(/\[([^\]]+)\]/g, (g, i) => klein(i) === klein(alt) ? `[${neu}]` : klein(i.match(TEILMENGE)?.[1] || '') === klein(alt) ? `[${neu}${i.slice(alt.length)}]` : g));
   t.dataset.vorher = neu;
-  entwurf.schritte.forEach((s, i) => { const f = $('#e-s' + i); if (f) { f.value = s; wachsen(f); f.closest('.zedit').querySelector('.chips').innerHTML = entwurf.zutaten.filter(y => y.name.trim()).map(y => k('e-marke', i + '|' + y.name.trim(), esc(y.name.trim()), 'chip')).join(''); } });
+  entwurf.schritte.forEach((s, i) => { const f = $('#e-s' + i); if (f) { f.value = s; wachsen(f); } }); markenNeu();
 });
 // Die App bleibt auf dem Handy oft tagelang offen: „Heute“ muss stimmen, und laufende Timer halten den Bildschirm wieder an
 let gezeigt = iso(new Date());
@@ -1152,11 +1224,8 @@ document.addEventListener('visibilitychange', () => {
   if (timer.length) timerZeigen(); else wachHalten();
 });
 for (const a of ['input', 'change', 'click']) document.addEventListener(a, entwurfMerken);
-addEventListener('hashchange', () => { hausEntwurf = null; if (ort() !== 'bearbeiten' && !angefangen()) { entwurf = null; entwurfMerken(); } if (blatt.open) blatt.close(); zeichnen(); });
+addEventListener('hashchange', () => { if (!hausGeaendert()) hausEntwurf = null; else if (letzter === 'mehr' && ort() !== 'mehr') setTimeout(() => hausGeaendert() && melden('Läden und Namen sind noch nicht gespeichert.', 'Speichern', hausSichern)); if (ort() !== 'bearbeiten' && !angefangen()) { entwurf = null; entwurfMerken(); } if (blatt.open) blatt.close(); zeichnen(); });
 
-// Bei einer neuen Version der Seite bleibt Angefangenes erhalten
-const heiss = window.claude?.hot;
-heiss?.snapshot?.(() => ({entwurf, portionen, erledigt, ui}));
 // Aus einer anderen App geteilte Datei, der Service Worker hat sie abgelegt
 async function geteiltesHolen() {
   if (!new URLSearchParams(location.search).has('geteilt')) return;
@@ -1183,14 +1252,14 @@ async function updateSuchen() {
     if (wartetUpdate()) { MELDUNG.innerHTML = ''; FuchsFenster.angebot(true); } else melden('Du hast schon die neueste Version.');
   } catch { melden('Die Suche hat nicht geklappt. Bitte später noch einmal.'); }
 }
-if (!window.claude) FuchsFenster.start({
+FuchsFenster.start({
   version: VERSION, prefix: 'kochbuch-', bild: TEST ? $('.logo').src : 'fuchs-koch.webp', url: 'https://kochbuch.fuchs-boule.de/', betreff: 'Unser Kochbuch',
   text: 'Schau mal, das Fuchs-Kochbuch 🦊 Rezepte, Wochenplan und Einkaufsliste in einer App. Kostenlos und auch ohne Internet:',
   sicher: 'Deine Rezepte, Fotos und Listen bleiben erhalten.',
   wartet: wartetUpdate, frei: () => !TEST && !blatt.open && !schnitt.open && ort() !== 'bearbeiten',
   installieren: async () => { if (!anmeldung?.waiting) throw Error('Bitte die App neu öffnen.'); neuladen = true; anmeldung.waiting.postMessage({type:'SKIP_WAITING'}); }
 });
-if (!window.claude && !TEST && 'serviceWorker' in navigator) {
+if (!TEST && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (neuladen) location.reload(); });
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => {
     anmeldung = r; if (wartetUpdate()) FuchsFenster.angebot();
@@ -1201,6 +1270,5 @@ if (!window.claude && !TEST && 'serviceWorker' in navigator) {
 Object.assign(tun, {update:() => { updateSuchen(); return 1; }, neues:() => { FuchsFenster.neuigkeiten(); return 1; }, weiter:() => { FuchsFenster.teilen(); return 1; }});
 window.Kochbuch = {$, ort, TEST, version:VERSION, tun, k, z, esc, oeffnen, blatt, melden, testKopie, testLeeren, updateSuchen};
 $('#mehr').innerHTML = z('zahnrad');
-const los = d => { if (d?.ui) { Object.assign(ui, d.ui); portionen = d.portionen || {}; erledigt = d.erledigt || {}; entwurf = d.entwurf || null; } zeichnen(); timerZeigen(); starten(); };
-if (heiss?.ready) heiss.ready(los); else los(heiss?.data);
+zeichnen(); timerZeigen(); lokalStarten();
 }

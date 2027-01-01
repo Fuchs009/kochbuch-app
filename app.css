@@ -89,7 +89,8 @@ main{padding-block:20px}
 .portion div{display:flex;align-items:center;gap:6px}
 .portion b{font-size:25px;min-width:36px;text-align:center}
 .portion .rund{background:var(--an);color:var(--anink)}
-.zut{list-style:none;margin:0;padding:0}
+.zut{list-style:none;margin:0;padding:0}.zgruppe{margin:18px 0 4px}
+.zedit.kopfzeile{grid-template-columns:1fr auto;align-items:center}.kopfzeile>div{display:flex}.kopfzeile textarea{font-weight:650}
 .zut li{display:grid;grid-template-columns:38px 92px 1fr;gap:9px;align-items:center;padding:7px 0;border-bottom:1px solid var(--linie)}
 .zut svg{width:36px;height:36px}.zut b{text-align:right;font-variant-numeric:tabular-nums}
 .schritte{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
@@ -141,7 +142,7 @@ dialog::backdrop{background:#1a0d0dab}
 .form{display:grid;gap:22px;max-width:760px;margin:12px auto 0}
 .paar{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .zedit{display:grid;grid-template-columns:1fr 44px;gap:8px;background:var(--flaeche);padding:12px;border-radius:16px;margin-top:10px}
-.zedit .reihe{grid-column:1/-1;display:grid;grid-template-columns:78px 92px 1fr;gap:8px}
+.zedit textarea{align-self:start}.zedit .reihe{grid-column:1/-1;display:grid;grid-template-columns:78px 92px 1fr;gap:8px}
 .zedit .haken{grid-column:1/-1;font-size:16px}
 .zedit .chips{grid-column:1/-1}.zedit .chip{font-size:15px;padding:3px 11px}
 #meldung{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(86px + var(--timer,0px) + env(safe-area-inset-bottom,0px));width:min(500px,calc(100vw - 24px));pointer-events:none}
@@ -163,7 +164,7 @@ dialog::backdrop{background:#1a0d0dab}
 .wochenwahl>button:nth-child(2){min-height:48px;text-align:center;line-height:1.25}.wochenwahl b{display:block;font-size:20px}.wochenwahl small{font-size:15px}
 .plan{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .plan li{display:grid;grid-template-columns:92px 1fr 44px;gap:8px;align-items:center;background:var(--flaeche);border-radius:16px;padding:8px 8px 8px 14px;min-height:66px}
-.plan .heute{outline:3px solid var(--band);outline-offset:-3px}.plan .vorbei{opacity:.6}
+.plan .heute{outline:3px solid var(--band);outline-offset:-3px}.plan .vorbei{opacity:.72}
 .tag{line-height:1.2}.tag b{display:block;font-size:16px}.tag small{color:var(--leise);font-size:15px}
 .mahl{display:grid;gap:4px}.gang{display:grid;grid-template-columns:1fr 44px;align-items:center}
 .gangname{display:flex;align-items:center;gap:10px;text-align:left;min-height:48px;line-height:1.2}.gangname b{display:block;overflow-wrap:break-word;hyphens:auto}.gangname small{color:var(--leise);font-size:15px}
@@ -297,3 +298,6 @@ nav{border-top-width:1px;padding:4px 16px calc(4px + env(safe-area-inset-bottom,
 .stande .art svg{width:20px;height:20px}@media(max-width:380px){.stande .chip .art svg{display:block;width:17px;height:17px}}
 @media(max-width:340px){.kopf h1{font-size:20px;white-space:nowrap}}
 .doppelt{margin-top:6px;color:var(--schlecht);font-size:15px;font-weight:600}.doppelt:empty{display:none}
+.wahl.umzug label{grid-template-columns:auto 1fr}
+/* Karten außerhalb des Bildschirms zeichnet der Browser erst beim Hinschauen */
+.kartebox{content-visibility:auto;contain-intrinsic-height:auto 340px}@media(max-width:520px){.kartebox{contain-intrinsic-height:auto 136px}}

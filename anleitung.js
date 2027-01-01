@@ -10,13 +10,14 @@
     [taste('plus', '', 'kupfer'), 'Bei den Rezepten oben auf das Plus tippen.'],
     [reihe(geraet('herd'), geraet('backofen'), geraet('mixer')), 'Name, Minuten und Personen eintragen. Jeden Namen gibt es nur einmal. Dann antippen, welche Geräte ihr braucht.'],
     [reihe(sache('Mehl', 'vorrat'), feld('250'), feld('g')), 'Jede Zutat bekommt Menge, Einheit und Rubrik. Die Rubrik sortiert sie später beim Einkaufen.'],
+    [feld('Für den Teig'), 'Mehrere Teile? „Überschrift dazu“ teilt die Zutaten in Gruppen. Mit dem Pfeil rückt sie nach oben.'],
     [reihe('<span class="izahl">1</span>', '<span class="izahl">2</span>', '<span class="izahl">3</span>'), 'Jeden Handgriff als eigenen Schritt schreiben. Mit dem Pfeil rückt ein Schritt nach oben.'],
     [taste('ok', 'Speichern'), 'Ganz unten speichern. Ein Foto macht ihr danach auf der Rezeptseite.']],
     'Unterbrochen? Angefangenes bleibt erhalten. Ihr findet es über den Rezepten wieder.'];
   const KLAMMER = ['stift', 'Wie kommt die Menge in den Schritt?', [
     [hell('', 'Milch'), 'Beim Schritt „Zutat mit Menge einfügen“ öffnen und die Zutat antippen.'],
     [feld('[Milch] zugeben'), 'Im Rezept steht dann <b>200 ml Milch zugeben</b>.'],
-    [feld('[Milch 50] zugeben'), 'Mit Zahl kommt nur ein Teil davon: <b>50 ml Milch</b>.']],
+    [feld('[Milch 50] zugeben'), 'Mit Zahl kommt nur ein Teil davon: <b>50 ml Milch</b>. Auch [Mehl 500 g] geht.']],
     'Der Name in der Klammer muss genauso heißen wie bei den Zutaten. Die Mengen rechnen sich für mehr oder weniger Personen mit um.'];
   const DATEI = ['hochladen', 'Wie hole ich Rezepte aus einer Datei?', [
     [taste('plus', '', 'kupfer'), 'Auf das Plus tippen.'],
@@ -108,7 +109,7 @@
       ['wagen', 'Wie wird daraus die Einkaufsliste?', [
         [taste('wagen', 'Liste füllen'), 'Ganz unten auf „Einkaufsliste füllen“ tippen.'],
         [reihe(sache('Kartoffeln', 'gemuese'), rund('plus'), sache('Kartoffeln', 'gemuese')), 'Gleiche Zutaten aus allen Gerichten sind zusammengezählt.'],
-        [reihe('<span class="ihaken">' + z('ok') + '</span>', sache('Milch', 'kuehl')), 'Anhaken, was fehlt, und in den Wagen legen.']],
+        [reihe('<span class="ihaken">' + z('ok') + '</span>', sache('Milch', 'kuehl')), 'Anhaken, was fehlt, und in den Wagen legen. Was vom letzten Mal schon drinliegt, ist angehakt.']],
         'Es zählen nur heute und die kommenden Tage der angezeigten Woche. Plan geändert? Einfach noch einmal antippen.'],
       ['kalender', 'Wie komme ich in eine andere Woche?', [
         [reihe(rund('zurueck'), rund('vor')), 'Mit den Pfeilen oben blättern.'],
@@ -144,9 +145,9 @@
         [taste('runterladen', 'Datei speichern'), 'Auf dem alten Handy sichern und die Datei verschicken.'],
         [hell('hochladen', 'Datei auswählen'), 'Auf dem neuen Handy die Datei auswählen.'],
         [taste('ok', 'Zurückholen'), 'Anhaken, was ihr wollt, und zurückholen.']],
-        'Gleiche Einträge werden durch die aus der Datei ersetzt. Alles andere bleibt.'],
+        'Was gleich heißt, wird durch das aus der Datei ersetzt. Alles andere bleibt.'],
       ['leute', 'Wie ändere ich Läden und Namen?', [
-        [feld('Aldi, Rewe, dm'), 'Läden mit Komma trennen.'],
+        [feld('Aldi, Rewe, dm'), 'Läden mit Komma trennen. Beim Umbenennen fragt die App, ob die Sachen mit umziehen.'],
         [reihe(gesicht(0), gesicht(1), rund('plus')), 'Bis zu 12 Personen eintragen.'],
         [taste('ok', 'Speichern'), 'Speichern nicht vergessen.']],
         'Wer entfernt wird, verschwindet auch bei den Rezepten.'],

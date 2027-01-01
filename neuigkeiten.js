@@ -2,6 +2,15 @@
    Nach dem Gleichheitszeichen steht reines JSON bis zur Zeile mit "];", weil die alte Version diese Datei vor dem Update liest.
    Aufbau: [Version, Datum, [[Art (neu, anders, behoben), Symbol, Titel, Text], ...]] */
 window.FUCHS_NEUIGKEITEN=[
+["1.8.0","01.01.2027",[
+ ["neu", "🥣", "Zutaten in Gruppen", "Beim Bearbeiten gibt es „Überschrift dazu“, zum Beispiel „Für den Teig“ und „Für die Soße“. Mit dem Pfeil rückt sie nach oben."],
+ ["neu", "🏪", "Läden umbenennen", "Ändert ihr den Namen eines Ladens, fragt die App, ob die Sachen mit umziehen sollen."],
+ ["anders", "🛡️", "Daten sicherer", "Beim Zurückholen wird nur ersetzt, was gleich heißt. Klappt das Speichern nicht, bleibt euer Text stehen. Lange Texte werden nicht mehr gekürzt, und ein gelöschtes Foto lässt sich zurückholen."],
+ ["anders", "⚡", "Schneller mit vielen Fotos", "Die Rezeptliste reagiert auch mit vielen Fotos zügig."],
+ ["behoben", "⏱️", "Timer", "Zeiten wie „1/2 Stunde“ oder „1 Stunde 30 Minuten“ stimmen jetzt. Nach einem Neustart klingelt der Timer wieder, sobald ihr die App einmal berührt habt."],
+ ["behoben", "🔢", "Mengen", "½, 1/2 und 1.500 werden richtig verstanden. Aus 500 g von 1 kg Mehl werden im Schritt keine 500 kg mehr. Die Mehrzahl stimmt, zum Beispiel „3 Scheiben“."],
+ ["behoben", "🛒", "Einkauf und Einstellungen", "„Einkaufsliste füllen“ nimmt beim zweiten Mal nichts Ausgewähltes mehr heraus. Geänderte Läden und Namen gehen nicht mehr still verloren."]
+]],
 ["1.7.0","01.01.2027",[
  ["neu", "📄", "Rezept kopieren", "Im Rezept oben auf die zwei Blätter tippen. Die Kopie öffnet sich gleich, damit ihr sie umbenennen könnt. Das Original bleibt, wie es ist."],
  ["neu", "✏️", "Gleicher Name", "Gibt es einen Namen schon, sagt euch die App das beim Eintippen. So heißen keine zwei Rezepte gleich."],
