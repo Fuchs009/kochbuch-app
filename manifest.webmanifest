@@ -14,6 +14,7 @@
     {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
     {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ],
+  "related_applications": [{"platform": "webapp", "url": "https://kochbuch.fuchs-boule.de/manifest.webmanifest"}],
   "shortcuts": [{"name": "Einkaufsliste", "url": "./#einkauf"}, {"name": "Wochenplan", "url": "./#plan"}],
   "share_target": {
     "action": "./teilen",

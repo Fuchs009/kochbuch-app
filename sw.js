@@ -1,6 +1,6 @@
 // Hält die App auf dem Gerät bereit, auch ohne Internet.
 // VERSION muss zur obersten Nummer in neuigkeiten.js passen, das prüft werkzeug/ausliefern.py.
-const VERSION = '1.0.0', PREFIX = 'kochbuch-', LAGER = PREFIX + VERSION;
+const VERSION = '1.1.0', PREFIX = 'kochbuch-', LAGER = PREFIX + VERSION;
 const ROOT = new URL('./', self.registration.scope).href;
 const DATEIEN = ['./', 'app.css', 'app.js', 'bilder.js', 'zentrale.js', 'neuigkeiten.js', 'fuchsfenster.js', 'fuchsfenster.css', 'fuchs-koch.webp', 'daten/start.json', 'fonts/figtree.woff2', 'fonts/source-serif.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png', 'icon-512.png', 'icon-maskable-512.png'];
 

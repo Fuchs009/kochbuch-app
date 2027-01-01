@@ -51,7 +51,7 @@ const GERAET = {
   drucktopf:{name:'Drucktopf',bild:linie('<path d="M10 23h24v14a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5zM8 23c2-8 26-8 28 0M6 23h40M22 17v-4h6M34 7c2 2-2 3 0 5M40 7c2 2-2 3 0 5"/>')},
   thermomix:{name:'Thermomix',bild:linie('<path d="M14 11h20l-2 18H16zM13 11V7h22v4M34 14h6v10h-7M10 29h28l3 13H7zM14 36h10M34 36h.1"/>')}
 };
-const FARBEN = ['#1f5f60','#a5502a','#6b4a6e','#5f6b2f'];
+const FARBEN = ['#1f5f60','#a5502a','#6b4a6e','#5f6b2f','#2f5688','#8c3b52','#7a5a1e','#3d6b4f','#4d4a86','#8a4b73','#54606b','#6e4331'];
 const anfang = (name, i) => `<circle cx="24" cy="24" r="21" fill="${FARBEN[i] || '#68736f'}"/><text x="24" y="31.500" text-anchor="middle" font-size="21" font-weight="600" fill="#fff">${(name.trim()[0] || '?').toUpperCase().replace(/[<&]/, '')}</text>`;
 
 const Z = {
@@ -64,7 +64,7 @@ const Z = {
   stern:'<path class="fl" d="M12 3.500l2.700 5.500 6 .9-4.300 4.200 1 6-5.400-2.800-5.400 2.800 1-6-4.300-4.200 6-.9z"/>',
   lupe:'<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/>', leute:'<circle cx="9" cy="8" r="3.500"/><path d="M2 20c0-9 14-9 14 0M16 5a3.500 3.500 0 0 1 0 6.500M18 14c3 1 4 3 4 6"/>',
   topf:'<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2 10h20M9 6h6"/>', zutat:'<path d="M12 8c-4-3-9 0-8 6 1 5 4 7 8 6 4 1 7-1 8-6 1-6-4-9-8-6zM12 8c0-3 1-4 3-5"/>',
-  kalender:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2v5M16 2v5"/>', vor:'<path d="M9 5l7 7-7 7"/>', kamera:'<path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/>',
+  kalender:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2v5M16 2v5"/>', vor:'<path d="M9 5l7 7-7 7"/>', galerie:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 18l5-5 3 3 4-5 5 6"/>', kamera:'<path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/>',
   senden:'<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', runterladen:'<path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>', hochladen:'<path d="M12 16V4M7 8l5-5 5 5M4 21h16"/>',
   achtung:'<path d="M12 4l9 16H3zM12 10v4M12 17h.01"/>', zahnrad:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', muell:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
 };
