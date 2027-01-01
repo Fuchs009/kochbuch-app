@@ -2,6 +2,9 @@
    Nach dem Gleichheitszeichen steht reines JSON bis zur Zeile mit "];", weil die alte Version diese Datei vor dem Update liest.
    Aufbau: [Version, Datum, [[Art (neu, anders, behoben), Symbol, Titel, Text], ...]] */
 window.FUCHS_NEUIGKEITEN=[
+["1.2.0","01.01.2027",[
+ ["neu", "🍽️", "Wochenplan: Für wen?", "Zu jedem Essen wählt ihr aus, für wen es ist: für alle oder nur für einzelne. So kann jeder am selben Tag sein eigenes Gericht haben. Schon eingetragenes Essen ändert ihr über den Stift."]
+]],
 ["1.1.0","01.01.2027",[
  ["neu", "📷", "Fotos direkt machen", "Ein Tipp auf die Kamera öffnet die Kamera. Danach zuschneiden und übernehmen. Ein vorhandenes Bild geht weiter über das Bildsymbol daneben."],
  ["neu", "🛒", "Eure übliche Menge", "Zu jeder Einkaufssache tragt ihr einmal ein, wie viel ihr normalerweise kauft, zum Beispiel 2× 1 Liter Milch. Zu finden unter Einkauf, Auswählen, Ändern."],

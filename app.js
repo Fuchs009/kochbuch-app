@@ -490,6 +490,19 @@ const kurzDatum = t => { const d = vonIso(t); return `${d.getDate()}.${d.getMont
 const essen = t => daten.wochenplan[t]?.essen || [];
 const planSpeichern = (t, l) => speichern('wochenplan', t, l.length ? {essen:l} : null);
 const personen = n => `${n} ${n === 1 ? 'Person' : 'Personen'}`;
+// Für wen ein Essen ist: ['alle'] oder Kennungen. Einträge bis 1.1.0 haben nur die Anzahl.
+const ALLE = 'alle', esser = l => { const p = haus().personen.map(x => x.id), da = p.filter(x => (l || []).includes(x)); return (l || []).includes(ALLE) || da.length === p.length ? [ALLE] : da; };
+const wieViele = l => l.includes(ALLE) ? haus().personen.length : l.length;
+function fuerWen(e) {
+  const l = esser(e.fuer); if (!l.length) return e.rezept ? personen(e.personen) : '';
+  const wer = l.includes(ALLE) ? 'Für alle' : 'Für ' + liste(l.map(personName));
+  return wer + (e.rezept && e.personen !== wieViele(l) ? `, ${e.personen} ${e.personen === 1 ? 'Portion' : 'Portionen'}` : '');
+}
+// Hat ein Teil der Familie an dem Tag schon etwas, sind die Übrigen dran
+function nochOhne(t) {
+  const l = essen(t).map(e => esser(e.fuer)), rest = haus().personen.map(p => p.id).filter(p => !l.flat().includes(p));
+  return !l.length || !rest.length || l.some(x => !x.length || x.includes(ALLE)) ? [ALLE] : rest;
+}
 // Nur was noch kommt: vergangene Tage braucht man nicht mehr einzukaufen
 const offenePlanung = () => tage().filter(t => t >= iso(new Date())).flatMap(essen).map(e => ({r:rezepte().find(r => r.id === e.rezept), n:e.personen})).filter(x => x.r).map(x => ({r:x.r, f:x.n / x.r.portionen}));
 function planOben() {
@@ -500,26 +513,27 @@ function planSeite() {
   const heute = iso(new Date());
   return `<ul class="plan">${tage().map(t => `<li class="${t === heute ? 'heute' : t < heute ? 'vorbei' : ''}"><div class="tag"><b>${tagName(t, true)}</b><small>${kurzDatum(t)}</small></div><div class="mahl">${essen(t).map((e, i) => {
     const r = rezepte().find(x => x.id === e.rezept);
-    return `<div class="gang">${k('plan-auf', t + '|' + i, `${r ? `<span class="mini">${bildVon(r)}</span>` : ''}<span><b>${esc(r ? r.titel : e.text || 'Gelöschtes Rezept')}</b>${r ? `<small>${personen(e.personen)}</small>` : ''}</span>`, 'gangname', r ? '' : 'disabled')}${k('plan-aendern', t + '|' + i, z('stift'), 'rund leise', `aria-label="${esc(r ? r.titel : e.text)} ändern"`)}</div>`;
+    return `<div class="gang">${k('plan-auf', t + '|' + i, `${r ? `<span class="mini">${bildVon(r)}</span>` : ''}<span><b>${esc(r ? r.titel : e.text || 'Gelöschtes Rezept')}</b>${fuerWen(e) ? `<small>${esc(fuerWen(e))}</small>` : ''}</span>`, 'gangname', r ? '' : 'disabled')}${k('plan-aendern', t + '|' + i, z('stift'), 'rund leise', `aria-label="${esc(r ? r.titel : e.text)} ändern"`)}</div>`;
   }).join('')}</div>${k('plan-neu', t, z('plus'), 'rund', `aria-label="Essen für ${tagName(t, true)} eintragen"`)}</li>`).join('')}</ul>
   ${offenePlanung().length ? `<p class="gruppe">${k('plan-kaufen', '', z('wagen') + 'Einkaufsliste füllen', 'knopf breit')}</p>` : ''}`;
 }
-const stufen = () => `<div class="portion"><span>Personen</span><div>${k('bl-n', -1, z('minus'), 'rund', 'aria-label="Eine Person weniger"')}<b id="bl-n">${bl.n}</b>${k('bl-n', 1, z('plus'), 'rund', 'aria-label="Eine Person mehr"')}</div></div>`;
+const werWahl = () => `<div><span class="lab">Für wen?</span><div class="chips" id="pl-wer">${[{id:ALLE, name:'Alle'}, ...haus().personen].map(p => k('pl-wer', p.id, esc(p.name), 'chip', gedrueckt(bl.fuer.includes(p.id)))).join('')}</div></div>`;
+const stufen = () => `<div class="portion"><span>Portionen</span><div>${k('bl-n', -1, z('minus'), 'rund', 'aria-label="Eine Portion weniger"')}<b id="bl-n">${bl.n}</b>${k('bl-n', 1, z('plus'), 'rund', 'aria-label="Eine Portion mehr"')}</div></div>`;
 function planNeu(t) {
-  bl = {tag:t, n:haus().personen.length};
-  oeffnen(`${tagName(t, true)}, ${kurzDatum(t)}`, `${stufen()}<div class="rezwahl">${rezepte().map(r => k('plan-nimm', r.id, `<span class="mini">${bildVon(r)}</span><b>${esc(r.titel)}</b>`, 'gangname')).join('')}</div>
+  const fuer = nochOhne(t); bl = {tag:t, fuer, n:wieViele(fuer)};
+  oeffnen(`${tagName(t, true)}, ${kurzDatum(t)}`, `${werWahl()}${stufen()}<div class="rezwahl">${rezepte().map(r => k('plan-nimm', r.id, `<span class="mini">${bildVon(r)}</span><b>${esc(r.titel)}</b>`, 'gangname')).join('')}</div>
   <label><span>Oder etwas anderes</span><input id="pl-text" placeholder="zum Beispiel Essen gehen" maxlength="80"></label>`, k('plan-text', '', z('ok') + 'Eintragen', 'knopf'));
 }
 function planAendern(v) {
-  const [t, i] = v.split('|'), e = essen(t)[i], r = rezepte().find(x => x.id === e.rezept); bl = {tag:t, i:+i, n:e.personen || 1, alt:JSON.stringify(e), text:!r};
-  oeffnen(esc(r ? r.titel : e.text || 'Gelöschtes Rezept'), `${r ? stufen() : ''}<label><span>Tag</span><select id="pl-tag">${[...new Set([t, ...tage()])].sort().map(x => `<option value="${x}" ${x === t ? 'selected' : ''}>${tagName(x, true)}, ${kurzDatum(x)}</option>`).join('')}</select></label>`,
+  const [t, i] = v.split('|'), e = essen(t)[i], r = rezepte().find(x => x.id === e.rezept); const l = esser(e.fuer); bl = {tag:t, i:+i, fuer:l.length ? l : [ALLE], n:e.personen || 1, alt:JSON.stringify(e), text:!r};
+  oeffnen(esc(r ? r.titel : e.text || 'Gelöschtes Rezept'), `${werWahl()}${r ? stufen() : ''}<label><span>Tag</span><select id="pl-tag">${[...new Set([t, ...tage()])].sort().map(x => `<option value="${x}" ${x === t ? 'selected' : ''}>${tagName(x, true)}, ${kurzDatum(x)}</option>`).join('')}</select></label>`,
     k('plan-weg', '', 'Entfernen', 'knopf zwei') + k('plan-sichern', '', z('ok') + 'Speichern', 'knopf'));
 }
 // Findet den Eintrag wieder, auch wenn inzwischen auf einem anderen Gerät geändert wurde
 const planOhne = () => { const l = [...essen(bl.tag)], i = JSON.stringify(l[bl.i]) === bl.alt ? bl.i : l.findIndex(e => JSON.stringify(e) === bl.alt); if (i < 0) return null; return [l.splice(i, 1)[0], l, i]; };
 function einplanenFenster(id) {
-  const r = rezepte().find(x => x.id === id); bl = {id, n:portionen[id] || haus().personen.length};
-  oeffnen('Wann gibt es das?', `${stufen()}<div class="chips">${Array.from({length:10}, (_, i) => iso(tagPlus(new Date(), i))).map(t => k('plan-tag', t, `${tagName(t)} ${kurzDatum(t)}`, 'chip')).join('')}</div>`, '');
+  const r = rezepte().find(x => x.id === id); bl = {id, n:portionen[id] || haus().personen.length}; bl.fuer = bl.n !== haus().personen.length && r.fuer.length === bl.n ? esser(r.fuer) : [ALLE];
+  oeffnen('Wann gibt es das?', `${werWahl()}${stufen()}<div><span class="lab">Welcher Tag?</span><div class="chips">${Array.from({length:10}, (_, i) => iso(tagPlus(new Date(), i))).map(t => k('plan-tag', t, `${tagName(t)} ${kurzDatum(t)}`, 'chip')).join('')}</div></div>`, '');
 }
 
 /* ---------- Timer ---------- */
@@ -719,7 +733,7 @@ const PRUEF = {
   angaben:a => ({fuer:texte(a.fuer), geprueft:!!a.geprueft, favorit:!!a.favorit, beispiel:!!a.beispiel}),
   sachen:w => txt(w.name).trim() && {name:txt(w.name), kat:katOk(w.kat), laeden:texte(w.laeden), ...('anzahl' in w ? {anzahl:stk(w.anzahl)} : {}), ...('notiz' in w ? {notiz:txt(w.notiz)} : {}), ...bildFeld(w)},
   wagen:w => txt(w.name).trim() && {name:txt(w.name), kat:katOk(w.kat), laeden:texte(w.laeden), imWagen:true, erledigt:!!w.erledigt, dringend:!!w.dringend, selbst:!!w.selbst, notiz:txt(w.notiz), extra:txt(w.extra), ...('ueblich' in w ? {anzahl:stk(w.ueblich), diesmal:stk(w.anzahl) && nurDiesmal({anzahl:stk(w.ueblich)}, stk(w.anzahl))} : {anzahl:stk(w.anzahl), diesmal:stk(w.diesmal)}), ...bildFeld(w), mengen:reihe(w.mengen).filter(m => m && typeof m === 'object').map(m => ({menge:plus(m.menge, null), einheit:txt(m.einheit, 30), von:txt(m.von), ...(txt(m.q) ? {q:txt(m.q)} : {})}))},
-  wochenplan:p => { const l = reihe(p.essen).filter(e => e && (txt(e.rezept) || txt(e.text))).map(e => ({...(txt(e.rezept) ? {rezept:txt(e.rezept), personen:plus(e.personen, 4)} : {}), text:txt(e.text)})); return l.length && {essen:l}; },
+  wochenplan:p => { const l = reihe(p.essen).filter(e => e && (txt(e.rezept) || txt(e.text))).map(e => ({...(txt(e.rezept) ? {rezept:txt(e.rezept), personen:plus(e.personen, 4)} : {}), ...(texte(e.fuer).length ? {fuer:texte(e.fuer)} : {}), text:txt(e.text)})); return l.length && {essen:l}; },
   einstellungen:h => { const p = reihe(h.personen).filter(x => x && /^[\w-]{1,40}$/.test(x.id) && txt(x.name)).map(x => ({id:x.id, name:txt(x.name, 40)})).slice(0, MAXPERSONEN); return p.length && {personen:p, laeden:texte(h.laeden)}; }
 };
 async function dateiLesen(f) {
@@ -883,14 +897,18 @@ const tun = {
   'v-wa':() => 1, 'v-datei':() => { dateiSchicken(); return 1; },
   woche:v => { woche = +v ? woche + +v : 0; },
   'bl-n':v => { bl.n = Math.min(99, Math.max(1, bl.n + +v)); $('#bl-n').textContent = bl.n; return 1; },
+  'pl-wer':v => {
+    const l = v === ALLE ? [ALLE] : umschalten(bl.fuer.filter(x => x !== ALLE), v); bl.fuer = l.length ? esser(l) : [ALLE]; bl.n = wieViele(bl.fuer);
+    document.querySelectorAll('#pl-wer button').forEach(b => b.setAttribute('aria-pressed', bl.fuer.includes(b.dataset.v))); if ($('#bl-n')) $('#bl-n').textContent = bl.n; return 1;
+  },
   'plan-neu':t => { planNeu(t); return 1; }, 'plan-aendern':v => { planAendern(v); return 1; }, einplanen:id => { einplanenFenster(id); return 1; },
-  'plan-nimm':id => { if (!planSpeichern(bl.tag, [...essen(bl.tag), {rezept:id, personen:bl.n, text:daten.rezepte[id].titel}])) return 1; blatt.close(); },
-  'plan-text':() => { const text = $('#pl-text').value.trim(); if (!text) { melden('Bitte ein Rezept antippen oder etwas eintippen.'); return 1; } if (!planSpeichern(bl.tag, [...essen(bl.tag), {text}])) return 1; blatt.close(); },
-  'plan-tag':t => { if (!planSpeichern(t, [...essen(t), {rezept:bl.id, personen:bl.n, text:daten.rezepte[bl.id].titel}])) return 1; blatt.close(); melden(`Eingeplant für ${tagName(t, true)}, ${kurzDatum(t)}`, 'Zum Plan', () => { woche = Math.round((vonIso(t) - tagPlus(montag(), -woche * 7)) / 864e5 - 3) >= 4 ? 1 : 0; location.hash = 'plan'; }); },
+  'plan-nimm':id => { if (!planSpeichern(bl.tag, [...essen(bl.tag), {rezept:id, personen:bl.n, fuer:bl.fuer, text:daten.rezepte[id].titel}])) return 1; blatt.close(); },
+  'plan-text':() => { const text = $('#pl-text').value.trim(); if (!text) { melden('Bitte ein Rezept antippen oder etwas eintippen.'); return 1; } if (!planSpeichern(bl.tag, [...essen(bl.tag), {text, fuer:bl.fuer}])) return 1; blatt.close(); },
+  'plan-tag':t => { if (!planSpeichern(t, [...essen(t), {rezept:bl.id, personen:bl.n, fuer:bl.fuer, text:daten.rezepte[bl.id].titel}])) return 1; blatt.close(); melden(`Eingeplant für ${tagName(t, true)}, ${kurzDatum(t)}`, 'Zum Plan', () => { woche = Math.round((vonIso(t) - tagPlus(montag(), -woche * 7)) / 864e5 - 3) >= 4 ? 1 : 0; location.hash = 'plan'; }); },
   'plan-weg':() => { const x = planOhne(), t = bl.tag; blatt.close(); if (!x || !planSpeichern(t, x[1])) return; melden('Aus dem Plan genommen.', 'Rückgängig', () => planSpeichern(t, [...essen(t), x[0]])); },
   'plan-sichern':() => {
     const x = planOhne(), ziel = $('#pl-tag').value; if (!x) { blatt.close(); return; }
-    const e = bl.text ? x[0] : {...x[0], personen:bl.n}, l = x[1];
+    const e = {...x[0], fuer:bl.fuer, ...(bl.text ? {} : {personen:bl.n})}, l = x[1];
     if (ziel === bl.tag) l.splice(x[2], 0, e); else if (!planSpeichern(ziel, [...essen(ziel), e])) return 1;
     planSpeichern(bl.tag, l); blatt.close();
   },
