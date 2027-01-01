@@ -53,7 +53,7 @@
         [reihe(zart('vegetarisch'), zart('nichtvegetarisch')), 'Geht beides? Dann beide antippen und im Rezept als Notiz dazuschreiben, wie.']],
         'Ihr könnt so viele antippen, wie passen. Noch ein Tipp nimmt das Zeichen wieder weg.'],
       ['lupe', 'Wie finde ich das richtige Gericht?', [
-        [feld(z('lupe') + 'Nudeln'), 'Oben einen Namen oder eine Zutat eintippen.'],
+        [feld(z('lupe') + 'Nudeln'), 'Oben einen Namen oder eine Zutat eintippen. Mehrere Wörter gehen auch, zum Beispiel „Nudeln Tomate“.'],
         [reihe(gesicht(0), gesicht(3)), '<b>Wer?</b> Nur was alle Ausgewählten mögen.'],
         [reihe(geraet('herd'), geraet('grill')), '<b>Geräte:</b> Was ihr mit genau diesen Geräten kochen könnt. Darunter steht, wofür ihr noch andere braucht.'],
         [reihe(sache('Kartoffeln', 'gemuese'), sache('Milch', 'kuehl')), '<b>Zutaten:</b> Nur Rezepte, in denen alle gewählten Zutaten vorkommen.'],
@@ -90,7 +90,7 @@
         [reihe('<span class="ihaken">' + z('ok') + '</span>', sache('Salz', 'gewuerz')), 'Gedacht für Salz, Öl und Ähnliches.'],
         [rund('wagen'), 'Diese Zutaten sind beim Einkaufen nicht angehakt. Fehlt doch etwas, hakt ihr es dort an.']], ''],
       ['uhr', 'Wie entsteht ein Timer?', [
-        [feld('10 Minuten kochen'), 'Einfach die Zeit in den Schritt schreiben.'],
+        [feld('10 Minuten kochen'), 'Einfach die Zeit in den Schritt schreiben. Auch „fünf Minuten“ geht.'],
         [chip(z('uhr') + '10 Min.'), 'Im Rezept steht darunter von allein der Timer.']], 'Bei „10 bis 15 Minuten“ klingelt er nach 10.'],
       DATEI]],
     plan:['Wochenplan', 1, [
@@ -105,7 +105,7 @@
         [reihe(gesicht(2), gesicht(3), pfeil, sache('Nudeln', 'vorrat')), 'Noch einmal auf das Plus. Die Übrigen sind dann schon ausgewählt.']], ''],
       ['stift', 'Wie ändere oder verschiebe ich etwas?', [
         [rund('stift'), 'Stift neben dem Gericht antippen.'],
-        [reihe(feld('Mo'), pfeil, feld('Mi')), 'Anderen Tag, andere Personen oder Portionen wählen. Oder entfernen.']], 'Ein Tipp auf das Gericht selbst öffnet das Rezept mit den passenden Mengen.'],
+        [reihe(feld('Mo'), pfeil, feld('Mi')), 'Anderen Tag, andere Personen oder Portionen wählen. Oder entfernen. War es das letzte Gericht der Woche, gehen seine Zutaten auch aus dem Wagen.']], 'Ein Tipp auf das Gericht selbst öffnet das Rezept mit den passenden Mengen.'],
       ['wagen', 'Wie wird daraus die Einkaufsliste?', [
         [taste('wagen', 'Liste füllen'), 'Ganz unten auf „Einkaufsliste füllen“ tippen.'],
         [reihe(sache('Kartoffeln', 'gemuese'), rund('plus'), sache('Kartoffeln', 'gemuese')), 'Gleiche Zutaten aus allen Gerichten sind zusammengezählt.'],
