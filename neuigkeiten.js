@@ -3,6 +3,6 @@
    Aufbau: [Version, Datum, [[Art (neu, anders, behoben), Symbol, Titel, Text], ...]] */
 window.FUCHS_NEUIGKEITEN=[
 ["1.0.0","01.01.2027",[
- ["neu", "🦊", "Das Kochbuch ist da", "Rezepte mit Filtern, Wochenplan, Einkaufsliste, Timer, eigene Fotos und Datensicherung."]
+ ["neu", "🦊", "Das Kochbuch ist da", "Rezepte mit Filtern und Favoriten, Wochenplan, Einkaufsliste mit Anzahl und Fotos, Timer und Datensicherung."]
 ]]
 ];

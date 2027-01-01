@@ -456,8 +456,9 @@
    "imWagen": true,
    "dringend": true,
    "erledigt": false,
-   "notiz": "10 Stück",
-   "mengen": []
+   "notiz": "",
+   "mengen": [],
+   "anzahl": 10
   },
   "brot": {
    "name": "Brot",
@@ -481,8 +482,9 @@
    "imWagen": true,
    "dringend": false,
    "erledigt": false,
-   "notiz": "6 Stück",
-   "mengen": []
+   "notiz": "",
+   "mengen": [],
+   "anzahl": 6
   },
   "aepfel": {
    "name": "Äpfel",
@@ -518,8 +520,9 @@
    "imWagen": true,
    "dringend": true,
    "erledigt": false,
-   "notiz": "2 Liter",
-   "mengen": []
+   "notiz": "1 Liter",
+   "mengen": [],
+   "anzahl": 2
   },
   "butter": {
    "name": "Butter",
@@ -594,7 +597,10 @@
    ],
    "laeden": [
     "Aldi",
-    "Marktkauf"
+    "Marktkauf",
+    "NP",
+    "Lidl",
+    "Baugeschäft"
    ]
   }
  }

@@ -6,7 +6,7 @@ const klein = s => String(s).trim().toLocaleLowerCase('de');
 const kennung = s => klein(s).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'x' + Date.now();
 const RUBRIKEN = [['obst','Obst'],['gemuese','Gemüse & Kräuter'],['fleisch','Fleisch & Fisch'],['back','Brot & Brötchen'],['kuehl','Milch, Eier & Käse'],['vorrat','Nudeln, Reis & Vorrat'],['gewuerz','Gewürze'],['tk','Tiefkühl'],['trinken','Getränke'],['haushalt','Haushalt'],['sonst','Sonstiges']];
 const ZEITEN = [[15,'15'],[30,'30'],[45,'45'],[60,'60'],[999,'Über 60']];
-const STANDARD = {personen:[{id:'papa',name:'Papa'},{id:'mama',name:'Mama'},{id:'tochter',name:'Tochter'},{id:'sohn',name:'Sohn'}], laeden:['Aldi','Marktkauf']};
+const STANDARD = {personen:[{id:'papa',name:'Papa'},{id:'mama',name:'Mama'},{id:'tochter',name:'Tochter'},{id:'sohn',name:'Sohn'}], laeden:['Aldi','Marktkauf','NP','Lidl','Baugeschäft']};
 
 /* ---------- Speicher: gemeinsame Datenbank der Vorschau, sonst nur dieses Gerät ---------- */
 const daten = {rezepte:{}, waren:{}, einstellungen:{}, wochenplan:{}};
@@ -86,7 +86,7 @@ function speichern(c, id, wert, teil) {
 const haus = () => ({...STANDARD, ...daten.einstellungen.haushalt});
 
 /* ---------- Zustand der Ansicht ---------- */
-const ui = {wer:[], geraete:[], zeit:0, zutaten:[], suche:'', fach:'', korb:'wagen', laden:'', eilig:false, auf:[], warensuche:'', ...lokalLesen(UIKEY)};
+const ui = {wer:[], geraete:[], zeit:0, zutaten:[], favorit:false, stand:'', suche:'', fach:'', korb:'wagen', laden:'', eilig:false, auf:[], warensuche:'', ...lokalLesen(UIKEY)};
 let portionen = {}, erledigt = {}, entwurf = null, zutatSuche = '';
 const merken = () => lokalSchreiben(UIKEY, {...ui, suche:'', warensuche:'', fach:'', aendern:false});
 const umschalten = (liste, v) => liste.includes(v) ? liste.filter(x => x !== v) : [...liste, v];
@@ -133,7 +133,7 @@ const schrittText = (s, zutaten, f) => String(s).split(/\[([^\]]+)\]/).map((t, i
 /* ---------- Bausteine ---------- */
 const k = (a, v, inhalt, klasse = '', mehr = '') => `<button type="button" data-a="${a}" data-v="${esc(v)}" class="${klasse}" ${mehr}>${inhalt}</button>`;
 const gedrueckt = b => `aria-pressed="${!!b}"`;
-const kopf = id => svg48(KOPF[id] || KOPF.gast);
+const kopf = id => { const p = haus().personen, i = p.findIndex(x => x.id === id); return svg48(anfang(i < 0 ? '?' : p[i].name, i)); };
 const personName = id => haus().personen.find(p => p.id === id)?.name || id;
 const liste = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l.at(-1);
 
@@ -143,18 +143,20 @@ const passt = (r, ohne) => {
   const s = klein(ui.suche);
   return (!s || klein(r.titel).includes(s) || r.zutaten.some(x => klein(x.name).includes(s)))
     && (!ui.wer.length || (r.geprueft && ui.wer.every(p => r.fuer.includes(p))))
+    && (!ui.favorit || r.favorit) && (!ui.stand || (ui.stand === 'ja') === !!r.geprueft)
     && (ohne === 'geraete' || !ui.geraete.length || r.geraete.every(g => ui.geraete.includes(g)))
     && (!ui.zeit || (ui.zeit === 999 ? r.zeit > 60 : r.zeit <= ui.zeit))
     && ui.zutaten.every(n => r.zutaten.some(x => klein(x.name) === n));
 };
-const status = r => r.geprueft ? `<span class="status ja">${z('ok')}Geprüft</span>` : `<span class="status nein">${z('achtung')}Noch nicht geprüft</span>`;
+const status = r => r.geprueft ? `<span class="status ja">${z('ok')}Geprüft</span>` : `<span class="status nein">${z('uhr')}Nicht geprüft</span>`;
+const stern = r => k('favorit', r.id, z('stern'), 'rund stern', `${gedrueckt(r.favorit)} aria-label="${esc(r.titel)} ist ein Favorit"`);
 const meta = r => `<div class="meta"><span>${z('uhr')}${r.geprueft ? '' : 'ca. '}${esc(r.zeit)} Min.</span>${r.geraete.filter(g => GERAET[g]).map(g => `<span>${svg48(GERAET[g].bild)}${GERAET[g].name}</span>`).join('')}</div>`;
 const koepfe = r => r.geprueft && r.fuer.length ? `<div class="koepfe" role="img" aria-label="Mögen: ${esc(liste(r.fuer.map(personName)))}">${r.fuer.map(kopf).join('')}</div>` : '';
 const FOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const fotoAdresse = f => FOTO.test(f || '') ? f : /^[\w-]{10,64}$/.test(f || '') ? '/_blob/' + f : '';
 const bildVon = r => fotoAdresse(r.foto) ? `<img class="foto" src="${fotoAdresse(r.foto)}" data-bild="${esc(r.bild)}" alt="" loading="lazy">` : gericht(r.bild);
 const kurz = r => `<div class="meta"><span>${z('uhr')}${esc(r.zeit)} Min.</span><span role="img" aria-label="${esc(r.geraete.map(g => GERAET[g]?.name).join(', '))}">${r.geraete.filter(g => GERAET[g]).map(g => svg48(GERAET[g].bild)).join('')}</span></div>`;
-const karte = r => `<a class="karte" href="#rezept-${esc(r.id)}"><div class="bild">${bildVon(r)}</div><div class="text"><h3>${esc(r.titel)}</h3>${kurz(r)}${r.geprueft ? koepfe(r) : status(r)}</div></a>`;
+const karte = r => `<div class="kartebox"><a class="karte" href="#rezept-${esc(r.id)}"><div class="bild">${bildVon(r)}</div><div class="text"><h3>${esc(r.titel)}</h3>${kurz(r)}<div class="stand">${status(r)}${koepfe(r)}</div></div></a>${stern(r)}</div>`;
 
 function zutatenListe() {
   const m = new Map();
@@ -166,7 +168,7 @@ const zutatChips = () => zutatenListe().filter(x => klein(x.name).includes(klein
 
 function filterFach() {
   if (ui.fach === 'wer') return `<div class="kacheln">${haus().personen.map(p => k('f-wer', p.id, kopf(p.id) + esc(p.name), 'kachel', gedrueckt(ui.wer.includes(p.id)))).join('')}</div>`;
-  if (ui.fach === 'geraete') return `<div class="kacheln">${Object.entries(GERAET).map(([id, g]) => k('f-geraet', id, svg48(g.bild) + g.name, 'kachel', gedrueckt(ui.geraete.includes(id)))).join('')}</div>`;
+  if (ui.fach === 'geraete') return `<div class="kacheln drei">${Object.entries(GERAET).map(([id, g]) => k('f-geraet', id, svg48(g.bild) + g.name, 'kachel', gedrueckt(ui.geraete.includes(id)))).join('')}</div>`;
   if (ui.fach === 'zeit') return `<div class="chips">${ZEITEN.map(([n, t]) => k('f-zeit', n, (n === 999 ? t : 'bis ' + t) + ' Min.', 'chip', gedrueckt(ui.zeit === n))).join('')}</div>`;
   if (ui.fach === 'zutaten') return `<input id="zutat-suche" type="search" placeholder="Zutat suchen" aria-label="Zutat suchen" value="${esc(zutatSuche)}"><div class="chips zutfach" id="zutatchips">${zutatChips()}</div>`;
   return '';
@@ -178,14 +180,15 @@ function rezepteOben() {
     ['zeit','uhr','Zeit',ui.zeit ? (ui.zeit === 999 ? 'über 60' : 'bis ' + ui.zeit) : 'egal',ui.zeit],
     ['zutaten','zutat','Zutaten',n ? n + ' gewählt' : 'egal',n]];
   return `<div class="suche"><input id="suche" type="search" placeholder="Rezept oder Zutat suchen" aria-label="Rezept oder Zutat suchen" value="${esc(ui.suche)}">${k('neu','',z('plus'),'knopf','aria-label="Neues Rezept"')}</div>
-  <div class="pillen">${p.map(([id, i, t, s, an]) => k('fach', id, `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Z[i]}</svg>${t}<small>${esc(s)}</small>`, 'pille' + (an ? ' aktiv' : ''), `aria-expanded="${ui.fach === id}"`)).join('')}</div>${ui.fach ? `<div class="fach">${filterFach()}</div>` : ''}`;
+  <div class="pillen">${p.map(([id, i, t, s, an]) => k('fach', id, `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Z[i]}</svg>${t}<small>${esc(s)}</small>`, 'pille' + (an ? ' aktiv' : ''), `aria-expanded="${ui.fach === id}"`)).join('')}</div>${ui.fach ? `<div class="fach">${filterFach()}</div>` : ''}
+  <div class="stande">${k('f-favorit', '', z('stern') + 'Favoriten', 'chip', gedrueckt(ui.favorit))}${k('f-stand', 'ja', 'Geprüft', 'chip', gedrueckt(ui.stand === 'ja'))}${k('f-stand', 'nein', 'Nicht geprüft', 'chip', gedrueckt(ui.stand === 'nein'))}</div>`;
 }
 function rezepteListe() {
   const alle = rezepte();
   if (!alle.length) return bereit ? `<div class="leer"><h2>Noch keine Rezepte</h2><p>Tippt auf das Plus oder schickt Claude ein Foto von einem Rezept.</p></div>` : `<p class="leer">${esc(hinweis || 'Die Rezepte werden geladen …')}</p>`;
   const da = alle.filter(r => passt(r)), fast = ui.geraete.length ? alle.filter(r => !passt(r) && passt(r, 'geraete')) : [];
-  const filter = ui.wer.length || ui.geraete.length || ui.zeit || ui.zutaten.length || ui.suche;
-  const offen = ui.wer.length ? alle.filter(r => !r.geprueft).length : 0;
+  const filter = ui.wer.length || ui.geraete.length || ui.zeit || ui.zutaten.length || ui.favorit || ui.stand || ui.suche;
+  const offen = ui.wer.length && !ui.stand ? alle.filter(r => !r.geprueft).length : 0;
   return `<div class="zeile"><h2>${filter ? (da.length === 1 ? '1 Rezept passt' : da.length + ' Rezepte passen') : 'Alle Rezepte'}</h2>${filter ? k('f-weg','','Filter löschen','link') : ''}</div>
   ${offen ? `<p class="hinweis">${offen} noch nicht ${offen === 1 ? 'geprüftes Rezept' : 'geprüfte Rezepte'} ausgeblendet.</p>` : ''}
   ${da.length ? `<div class="karten">${da.map(karte).join('')}</div>` : '<p class="leer">Mit dieser Auswahl gibt es noch kein Rezept.</p>'}
@@ -207,13 +210,14 @@ function rezeptSeite(id) {
   const r = rezepte().find(x => x.id === id);
   if (!r) return `<p class="leer">${bereit ? 'Dieses Rezept gibt es nicht mehr.' : 'Das Rezept wird geladen …'}</p>`;
   const n = zielPortionen(r), f = n / r.portionen, fertig = erledigt[id] || [];
-  return `<div class="zeile"><a class="link" href="#rezepte" style="display:inline-flex;align-items:center;gap:4px">${z('zurueck')}Rezepte</a>${k('bearbeiten', id, z('stift'), 'rund', 'aria-label="Rezept bearbeiten"')}</div>
+  return `<div class="zeile"><a class="link" href="#rezepte" style="display:inline-flex;align-items:center;gap:4px">${z('zurueck')}Rezepte</a><div class="oben-rechts">${stern(r)}${k('bearbeiten', id, z('stift'), 'rund', 'aria-label="Rezept bearbeiten"')}</div></div>
   <article class="rezept"><div class="oben-sp"><div class="gross">${bildVon(r)}<div class="aufbild">${r.foto ? k('foto-weg', id, z('muell'), 'rund', 'aria-label="Foto entfernen"') : ''}<label class="rund" title="Foto vom Gericht">${z('kamera')}<input type="file" id="foto" accept="image/*" data-id="${esc(id)}" aria-label="Foto vom Gericht aufnehmen oder auswählen"></label></div></div><div class="kopfinfo"><h2>${esc(r.titel)}</h2>${meta(r)}
-  ${r.geprueft ? `${r.fuer.length ? `<div class="meta">${koepfe(r)}${k('pruefen', id, 'Ändern', 'link', 'aria-label="Angaben ändern"')}</div>` : k('pruefen', id, 'Wer mag es?', 'link')}`
+  ${r.geprueft ? `${status(r)}${r.fuer.length ? `<div class="meta">${koepfe(r)}${k('pruefen', id, 'Ändern', 'link', 'aria-label="Angaben ändern"')}</div>` : k('pruefen', id, 'Wer mag es?', 'link')}`
     : `${status(r)}${k('pruefen', id, z('ok') + 'Gekocht und geprüft', 'knopf')}`}
   </div></div>
   <div class="zwei-sp"><section><h2>Zutaten</h2>
-  <div class="portion"><span>Personen</span><div>${k('weniger', id, z('minus'), 'rund', `aria-label="Eine Person weniger" ${n <= 1 ? 'disabled style="opacity:.35"' : ''}`)}<b>${n}</b>${k('mehr', id, z('plus'), 'rund', 'aria-label="Eine Person mehr"')}</div></div>
+  <div class="portion"><span>Für wie viele?</span><div>${k('weniger', id, z('minus'), 'rund', `aria-label="Eine Person weniger" ${n <= 1 ? 'disabled style="opacity:.35"' : ''}`)}<b>${n}</b>${k('mehr', id, z('plus'), 'rund', 'aria-label="Eine Person mehr"')}</div>
+  <div class="schnell">${[1, 2, 3, 4].map(x => k('fuer-n', id + '|' + x, x, '', `${gedrueckt(n === x)} aria-label="Für ${x} ${x === 1 ? 'Person' : 'Personen'}"`)).join('')}</div></div>
   <ul class="zut">${r.zutaten.map(x => { const g = faktorVon(x, f); return `<li>${wareBild(x.name, x.kat)}<b>${esc(menge(x.menge, x.einheit, g))}</b><span>${esc(nameVon(x, x.menge, g))}</span></li>`; }).join('')}</ul>
   <div style="margin-top:16px">${k('einkaufen', id, z('wagen') + 'Fehlt etwas?', 'knopf breit')}</div><div style="margin-top:8px">${k('einplanen', id, z('kalender') + 'In den Wochenplan', 'knopf zwei breit')}</div></section>
   <section><div class="zeile"><h2>So geht’s</h2>${k('timer-eigen', id, 'Eigener Timer', 'link')}</div>${f !== 1 ? `<p class="hinweis" style="margin-top:8px">Mengen sind umgerechnet. Die Garzeit kann abweichen.</p>` : ''}
@@ -224,19 +228,22 @@ function rezeptSeite(id) {
 /* ---------- Einkauf ---------- */
 const waren = () => Object.entries(daten.waren).map(([id, w]) => ({mengen:[], laeden:[], ...w, id})).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 const imLaden = w => !ui.laden || !w.laeden.length || w.laeden.includes(ui.laden);
-function warenMenge(w) {
+// Mit Anzahl für Nachrichten, ohne für die Liste in der App, dort steht sie im Knopf
+function warenMenge(w, ohne) {
   const s = {}; w.mengen.forEach(m => { if (m.menge) s[m.einheit || ''] = (s[m.einheit || ''] || 0) + m.menge; });
-  return [w.notiz, ...Object.entries(s).map(([e, n]) => menge(n, e))].filter(Boolean).join(' + ');
+  const dazu = Object.entries(s).map(([e, n]) => menge(n, e)), vorn = [!ohne && w.anzahl ? w.anzahl + '×' : '', w.notiz].filter(Boolean).join(' ');
+  return (ohne && w.anzahl && !w.notiz && dazu.length ? 'dazu ' : '') + [vorn, ...dazu].filter(Boolean).join(' + ');
 }
+const wareSicht = w => fotoAdresse(w.foto) ? `<img class="wfoto" src="${fotoAdresse(w.foto)}" data-name="${esc(w.name)}" data-kat="${esc(w.kat)}" alt="">` : wareBild(w.name, w.kat);
 function einkaufOben() {
   const l = haus().laeden;
   return `<div class="umschalt">${k('korb','wagen',z('wagen') + 'Einkaufswagen','chip',gedrueckt(ui.korb === 'wagen'))}${k('korb','regal',z('plus') + 'Auswählen','chip',gedrueckt(ui.korb === 'regal'))}</div>
-  ${ui.korb === 'wagen' ? `<div class="fach"><div class="chips">${k('laden','','Alle Läden','chip',gedrueckt(!ui.laden))}${l.map(x => k('laden', x, esc(x), 'chip', gedrueckt(ui.laden === x))).join('')}${k('eilig','',z('eile') + 'Nur Eiliges','chip',gedrueckt(ui.eilig))}</div></div>`
+  ${ui.korb === 'wagen' ? `<div class="fach"><div class="chips">${k('laden','','Alle','chip',gedrueckt(!ui.laden))}${l.map(x => k('laden', x, esc(x), 'chip', gedrueckt(ui.laden === x))).join('')}${k('eilig','',z('eile') + 'Nur Eiliges','chip',gedrueckt(ui.eilig))}</div></div>`
     : `<div class="suche" style="margin-top:10px"><input id="warensuche" type="search" placeholder="Sache suchen" aria-label="Sache suchen" value="${esc(ui.warensuche)}">${k('ware-neu','',z('plus') + 'Neu','knopf')}</div>`}`;
 }
 const zeileKorb = w => {
-  const unten = [warenMenge(w), ui.laden ? '' : w.laeden.join(', ')].filter(Boolean).join(' · ');
-  return `<li class="${w.erledigt ? 'fertig' : ''}">${k('haken', w.id, `<span class="kreis">${w.erledigt ? z('ok') : ''}</span>${wareBild(w.name, w.kat)}<span><b>${esc(w.name)}</b>${unten ? `<small>${esc(unten)}</small>` : ''}</span>`, 'nimm', gedrueckt(w.erledigt))}${w.erledigt ? '<span></span>' : k('dringend', w.id, z('eile'), 'rund blitz', `${gedrueckt(w.dringend)} aria-label="${esc(w.name)} ist eilig"`)}${k('ware', w.id, z('stift'), 'rund leise', `aria-label="${esc(w.name)} ändern"`)}</li>`;
+  const unten = [warenMenge(w, true), ui.laden ? '' : w.laeden.join(', ')].filter(Boolean).join(' · ');
+  return `<li class="${w.erledigt ? 'fertig' : ''}">${k('haken', w.id, `<span class="kreis">${w.erledigt ? z('ok') : ''}</span>${wareSicht(w)}<span><b>${esc(w.name)}</b>${unten ? `<small>${esc(unten)}</small>` : ''}</span>`, 'nimm', gedrueckt(w.erledigt))}${fotoAdresse(w.foto) ? k('foto-gross', w.id, '', 'fotoknopf', `aria-label="Foto von ${esc(w.name)} groß zeigen"`) : ''}${k('anzahl', w.id, (w.anzahl || 1) + '×', 'anzahl' + (w.anzahl ? '' : ' leise'), `aria-label="Anzahl von ${esc(w.name)}: ${w.anzahl || 1}"`)}${w.erledigt ? '<span></span>' : k('dringend', w.id, z('eile'), 'rund blitz', `${gedrueckt(w.dringend)} aria-label="${esc(w.name)} ist eilig"`)}${k('ware', w.id, z('stift'), 'rund leise', `aria-label="${esc(w.name)} ändern"`)}</li>`;
 };
 function einkaufListe() {
   const alle = waren();
@@ -257,7 +264,7 @@ function regal(alle) {
   const g = RUBRIKEN.map(([id, name]) => [id, name, da.filter(w => (RUBRIKEN.some(r => r[0] === w.kat) ? w.kat : 'sonst') === id)]).filter(x => x[2].length);
   return `<div class="zeile"><h2>${ui.aendern ? 'Was wollt ihr ändern?' : 'Was braucht ihr?'}</h2>${k('aendern','',ui.aendern ? 'Fertig' : 'Ändern','link')}</div>
   ${g.map(([id, name, l]) => { const n = l.filter(w => w.imWagen).length; return `<details data-rubrik="${id}" ${s || ui.auf.includes(id) ? 'open' : ''}><summary>${svg48(WARE[KATBILD[id]])}<span>${name}</span>${n ? `<span class="zahl">${n}</span>` : ''}<span class="pfeil">${z('runter')}</span></summary>
-  <div class="kacheln">${l.map(w => `<div class="warebox">${k(ui.aendern ? 'ware' : 'rein', w.id, `${wareBild(w.name, w.kat)}${esc(w.name)}${ui.aendern ? `<span class="hak">${z('stift')}</span>` : w.imWagen ? `<span class="hak">${z('ok')}</span>` : ''}`, 'kachel ware', ui.aendern ? '' : gedrueckt(w.imWagen))}${w.imWagen && !ui.aendern ? k('dringend', w.id, z('eile'), 'rund blitz', `${gedrueckt(w.dringend)} aria-label="${esc(w.name)} ist eilig"`) : ''}</div>`).join('')}</div></details>`; }).join('')}
+  <div class="kacheln">${l.map(w => `<div class="warebox">${k(ui.aendern ? 'ware' : 'rein', w.id, `${wareSicht(w)}${w.imWagen && w.anzahl ? w.anzahl + '× ' : ''}${esc(w.name)}${ui.aendern ? `<span class="hak">${z('stift')}</span>` : w.imWagen ? `<span class="hak">${z('ok')}</span>` : ''}`, 'kachel ware', ui.aendern ? '' : gedrueckt(w.imWagen))}${w.imWagen && !ui.aendern ? k('dringend', w.id, z('eile'), 'rund blitz', `${gedrueckt(w.dringend)} aria-label="${esc(w.name)} ist eilig"`) : ''}</div>`).join('')}</div></details>`; }).join('')}
   ${s && !da.some(w => klein(w.name) === s) ? `<p class="leer">${k('ware-neu', ui.warensuche.trim(), z('plus') + `„${esc(ui.warensuche.trim())}“ neu anlegen`, 'knopf')}</p>` : ''}`;
 }
 
@@ -276,7 +283,7 @@ function bearbeitenSeite() {
   ${feld('titel','Wie heißt das Gericht?',e.titel)}
   <div><span class="lab">Bild</span><div class="bilder">${Object.entries(GERICHT).map(([id, g]) => k('e-bild', id, gericht(id), '', `${gedrueckt(e.bild === id)} aria-label="${g.name}"`)).join('')}</div></div>
   <div class="paar">${feld('zeit','Minuten',e.zeit,'inputmode="numeric"')}${feld('portionen','Für wie viele Personen?',e.portionen,'inputmode="numeric"')}</div>
-  <div><span class="lab">Welche Geräte braucht ihr?</span><div class="kacheln">${Object.entries(GERAET).map(([id, g]) => k('e-geraet', id, svg48(g.bild) + g.name, 'kachel', gedrueckt(e.geraete.includes(id)))).join('')}</div></div>
+  <div><span class="lab">Welche Geräte braucht ihr?</span><div class="kacheln drei">${Object.entries(GERAET).map(([id, g]) => k('e-geraet', id, svg48(g.bild) + g.name, 'kachel', gedrueckt(e.geraete.includes(id)))).join('')}</div></div>
   <div><h3>Zutaten</h3>${e.zutaten.map((x, i) => `<div class="zedit"><input id="e-zn${i}" data-f="zutaten.${i}.name" value="${esc(x.name)}" placeholder="Zutat" aria-label="Zutat">${k('e-zut-weg', i, z('muell'), 'rund', 'aria-label="Zutat löschen"')}
    <div class="reihe"><input id="e-zm${i}" data-f="zutaten.${i}.menge" value="${esc(x.menge)}" placeholder="Menge" aria-label="Menge" inputmode="decimal"><input id="e-ze${i}" data-f="zutaten.${i}.einheit" value="${esc(x.einheit)}" placeholder="g, ml, EL" aria-label="Einheit"><select id="e-zk${i}" data-f="zutaten.${i}.kat" aria-label="Rubrik">${RUBRIKEN.map(([id, n]) => `<option value="${id}" ${x.kat === id ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
    <label class="haken"><input type="checkbox" id="e-zv${i}" data-f="zutaten.${i}.vorrat" ${x.vorrat ? 'checked' : ''}><span>Haben wir meistens zu Hause</span></label></div>`).join('')}
@@ -358,25 +365,33 @@ function einkaufenTun() {
   // Plan neu übernommen: was nicht mehr gebraucht wird, kommt wieder heraus
   if (q.startsWith('plan:')) for (const w of waren()) if (w.imWagen && !w.erledigt && !namen.has(klein(w.name)) && w.mengen.some(m => m.q === q)) {
     const mengen = w.mengen.filter(m => m.q !== q);
-    if (!speichern('waren', w.id, {mengen, imWagen:!!(mengen.length || w.notiz || w.selbst)}, true)) return;
+    if (!speichern('waren', w.id, {mengen, imWagen:!!(mengen.length || w.notiz || w.anzahl || w.selbst)}, true)) return;
   }
   for (const p of wahl) {
     const neu = p.mengen.map(m => ({...m, von, q})), w = wareNamens(p.name);
     if (w) { const aktiv = w.imWagen && !w.erledigt;
-      if (!speichern('waren', w.id, {imWagen:true, erledigt:false, selbst:aktiv && (!!w.selbst || !w.mengen.length), dringend:eil || (aktiv && !!w.dringend), notiz:aktiv ? w.notiz || '' : '', mengen:[...(aktiv ? w.mengen.filter(m => !gehoert(m, q, von)) : []), ...neu]}, true)) return;
+      if (!speichern('waren', w.id, {imWagen:true, erledigt:false, selbst:aktiv && (!!w.selbst || !w.mengen.length), dringend:eil || (aktiv && !!w.dringend), notiz:aktiv ? w.notiz || '' : '', anzahl:aktiv ? w.anzahl || 0 : 0, mengen:[...(aktiv ? w.mengen.filter(m => !gehoert(m, q, von)) : []), ...neu]}, true)) return;
     } else if (!speichern('waren', freieKennung(p.name), {name:p.name, kat:p.kat, laeden:[], imWagen:true, dringend:eil, erledigt:false, notiz:'', mengen:neu})) return;
   }
   blatt.close(); zeichnen(); melden(`${wahl.length} ${wahl.length === 1 ? 'Sache liegt' : 'Sachen liegen'} im Einkaufswagen.`, 'Ansehen', () => { ui.korb = 'wagen'; ui.laden = ''; ui.eilig = false; merken(); location.hash = 'einkauf'; });
 }
 const freieKennung = name => { const x = kennung(name); let n = x, i = 2; while (daten.waren[n]) n = x + '-' + i++; return n; };
+const wareBildFeld = () => `${wareSicht(bl)}<label class="knopf zwei dateiwahl">${z('kamera')}${bl.foto ? 'Neues Foto' : 'Foto machen'}<input type="file" id="w-foto" accept="image/*"></label>${bl.foto ? k('w-foto-weg', '', z('muell'), 'rund', 'aria-label="Foto entfernen"') : ''}`;
+function anzahlFenster(id) {
+  const w = daten.waren[id], n = w.anzahl || 1;
+  oeffnen('Wie viele?', `<p class="hinweis">${esc(w.name)}</p><div class="zahlen">${Array.from({length:12}, (_, i) => i + 1).map(x => k('anzahl-nimm', id + '|' + x, x, '', gedrueckt(n === x))).join('')}</div>
+  <label><span>Oder eine andere Zahl</span><input id="a-zahl" inputmode="numeric" maxlength="3" value="${n > 12 ? n : ''}"></label>`, k('anzahl-zahl', id, z('ok') + 'Übernehmen', 'knopf'));
+}
 function wareFenster(id, name = '') {
   const w = id ? waren().find(x => x.id === id) : {name, kat:'sonst', laeden:[], notiz:'', dringend:false};
-  bl = {id, laeden:[...w.laeden]};
+  bl = {id, name:w.name, kat:w.kat, laeden:[...w.laeden], foto:w.foto || '', anzahl:w.anzahl || 0};
   const von = [...new Set((w.mengen || []).map(m => m.von).filter(Boolean))];
   oeffnen(id ? 'Sache ändern' : 'Neue Sache', `<label><span>Name</span><input id="w-name" value="${esc(w.name)}"></label>
+  <div class="wbild" id="w-bild">${wareBildFeld()}</div>
+  <div class="portion"><span>Wie viele?</span><div>${k('w-n', -1, z('minus'), 'rund', 'aria-label="Eins weniger"')}<b id="w-n">${bl.anzahl || 1}</b>${k('w-n', 1, z('plus'), 'rund', 'aria-label="Eins mehr"')}</div></div>
   <label><span>Rubrik</span><select id="w-kat">${RUBRIKEN.map(([v, n]) => `<option value="${v}" ${v === w.kat ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
   <div><span class="lab">Wo gibt es das?</span>${chipWahl('laeden', haus().laeden.map(l => [l, esc(l)]))}<p class="hinweis" style="margin-top:6px">Nichts gewählt heißt: egal wo.</p></div>
-  <label><span>Menge oder Notiz</span><input id="w-notiz" value="${esc(w.notiz)}" placeholder="zum Beispiel 2 Packungen"></label>
+  <label><span>Größe oder Notiz</span><input id="w-notiz" value="${esc(w.notiz)}" placeholder="zum Beispiel 1 Liter oder fettarm"></label>
   ${von.length ? `<p class="hinweis">Gebraucht für: ${esc(von.join(', '))}</p>` : ''}
   <label class="haken"><input type="checkbox" id="w-eil" ${w.dringend ? 'checked' : ''}><span>Eilig</span></label>
   ${id ? `<div class="zeile">${w.imWagen ? k('w-raus', id, 'Aus dem Wagen nehmen', 'link') : '<span></span>'}${k('w-loeschen', id, 'Ganz löschen', 'link')}</div>` : ''}`, k('w-sichern', '', z('ok') + (id ? 'Speichern' : 'In den Einkaufswagen'), 'knopf'));
@@ -389,12 +404,17 @@ const zusatz = w => [warenMenge(w), ui.laden ? '' : w.laeden.join(', ')].filter(
 function listenTeile() { const l = zuSchicken(), eil = l.filter(w => w.dringend), rest = l.filter(w => !w.dringend); return [['Eilig', eil], [eil.length ? 'Hat noch Zeit' : '', rest]].filter(x => x[1].length); }
 const listeText = () => `*${listenName()}*\n` + listenTeile().map(([t, l]) => (t ? `\n${t}:\n` : '\n') + l.map(w => '▢ ' + w.name + (zusatz(w) ? ` (${zusatz(w)})` : '')).join('\n')).join('\n');
 // Eine Datei für beides: öffnen und abhaken, oder in der App einlesen. Kommt ohne Skript aus.
-function listeDatei() {
-  const inhalt = {app:'kochbuch', version:1, art:'einkaufsliste', waren:zuSchicken().map(w => nurFelder(w, ['name','kat','laeden','dringend','notiz','mengen']))};
+async function listenFotos() {
+  const f = {};
+  for (const w of zuSchicken()) { const d = await fotoText(w.foto).catch(() => ''); if (d) f[w.id] = d; }
+  return f;
+}
+function listeDatei(fotos = {}) {
+  const inhalt = {app:'kochbuch', version:1, art:'einkaufsliste', waren:zuSchicken().map(w => nurFelder(w, ['name','kat','laeden','dringend','notiz','anzahl','mengen']))};
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(listenName())}</title><style>
-body{margin:0;background:#fff;color:#2a1717;font:19px/1.3 "Trebuchet MS",system-ui,sans-serif}h1{margin:0;padding:20px 16px;background:#ffcf33;font-size:28px}h2{font-size:20px;margin:22px 16px 8px}
-label{display:flex;align-items:center;gap:14px;margin:8px 16px;padding:12px;border-radius:16px;background:#fff3c4}input{width:28px;height:28px;flex:none;accent-color:#2c6e2f}svg{width:42px;height:42px;flex:none}small{display:block;color:#6d5552;font-size:16px}
-input:checked~span{text-decoration:line-through;opacity:.55}p{margin:24px 16px;color:#6d5552;font-size:15px}</style></head><body><h1>${esc(listenName())}</h1>${listenTeile().map(([t, l]) => (t ? `<h2>${t}</h2>` : '') + l.map(w => `<label><input type="checkbox">${wareBild(w.name, w.kat)}<span><b>${esc(w.name)}</b>${zusatz(w) ? `<small>${esc(zusatz(w))}</small>` : ''}</span></label>`).join('')).join('')}
+body{margin:0;background:#fff;color:#17211f;font:19px/1.3 system-ui,sans-serif}h1{margin:0;padding:20px 16px;background:#12383a;color:#fff;font-size:28px}h2{font-size:20px;margin:22px 16px 8px}
+label{display:flex;align-items:center;gap:14px;margin:8px 16px;padding:12px;border-radius:10px;background:#f1f4f3}input{width:28px;height:28px;flex:none;accent-color:#2c6e2f}svg{width:42px;height:42px;flex:none}img{width:84px;height:84px;object-fit:cover;border-radius:8px;flex:none}small{display:block;color:#5c6966;font-size:16px}
+input:checked~span{text-decoration:line-through;opacity:.55}p{margin:24px 16px;color:#5c6966;font-size:15px}</style></head><body><h1>${esc(listenName())}</h1>${listenTeile().map(([t, l]) => (t ? `<h2>${t}</h2>` : '') + l.map(w => `<label><input type="checkbox">${fotos[w.id] ? `<img data-i="${zuSchicken().findIndex(x => x.id === w.id)}" src="${fotos[w.id]}" alt="">` : wareBild(w.name, w.kat)}<span><b>${esc(w.name)}</b>${zusatz(w) ? `<small>${esc(zusatz(w))}</small>` : ''}</span></label>`).join('')).join('')}
 <p>Zum Abhaken antippen. Im Kochbuch geht es unter Einkauf mit „Liste holen“ in den Einkaufswagen.</p><script type="application/json" id="kochbuch-liste">${JSON.stringify(inhalt).replace(/</g, '\\u003c')}</scr` + `ipt></body></html>`;
 }
 function schickenFenster() {
@@ -404,7 +424,7 @@ function schickenFenster() {
   ${k('v-datei', '', z('runterladen') + 'Datei zum Abhaken', 'knopf zwei breit')}${k('v-kopie', '', 'Nur Text kopieren', 'link')}`, '');
 }
 async function dateiSchicken() {
-  const name = `einkaufsliste-${iso(new Date())}.html`, text = listeDatei();
+  const name = `einkaufsliste-${iso(new Date())}.html`, text = listeDatei(await listenFotos());
   try {
     if (window.claude?.use) {
       if (!laden) return melden('Dateien gehen in dieser Ansicht nicht. Bitte die WhatsApp-Nachricht nehmen.');
@@ -417,17 +437,18 @@ async function dateiSchicken() {
 }
 function herunterladen(name, text, typ) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:typ})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 // Geschickte Liste: es kommt nur etwas dazu, nichts geht verloren. Zweimal einlesen verdoppelt nichts.
-function listeHolen(liste) {
+async function listeHolen(liste) {
   const vorher = [], neu = [], gleich = (a, b) => (a.q || a.von || '') === (b.q || b.von || '') && a.einheit === b.einheit;
+  for (const x of liste) if (x.foto) try { if (wareNamens(x.name)?.foto || !fotoGeht()) throw 0; x.foto = await fotoAblegen(alsBlob(x.foto)); } catch { delete x.foto; }
   for (const x of liste) {
     const w = wareNamens(x.name);
-    if (!w) { const id = freieKennung(x.name); if (!speichern('waren', id, {...x, erledigt:false, selbst:!x.mengen.length || !!x.notiz})) return; vorher.push([id, null]); neu.push(x.name); continue; }
+    if (!w) { const id = freieKennung(x.name); if (!speichern('waren', id, {...x, erledigt:false, selbst:!x.mengen.length || !!x.notiz || !!x.anzahl})) return; vorher.push([id, null]); neu.push(x.name); continue; }
     if (w.imWagen && w.erledigt) continue;
     const alt = klon(daten.waren[w.id]), da = w.imWagen;
     const notiz = !da || !w.notiz ? x.notiz : !x.notiz || w.notiz.split(' + ').includes(x.notiz) ? w.notiz : w.notiz + ' + ' + x.notiz;
     const mengen = da ? [...w.mengen, ...x.mengen.filter(m => !w.mengen.some(n => gleich(m, n)))] : x.mengen;
-    const teil = {imWagen:true, erledigt:false, selbst:(da && (!!w.selbst || !w.mengen.length)) || !x.mengen.length, dringend:x.dringend || (da && !!w.dringend), notiz, mengen};
-    if (da && !!w.dringend === teil.dringend && (w.notiz || '') === notiz && mengen.length === w.mengen.length) continue;
+    const teil = {imWagen:true, erledigt:false, selbst:(da && (!!w.selbst || !w.mengen.length)) || !x.mengen.length, dringend:x.dringend || (da && !!w.dringend), notiz, anzahl:Math.max(x.anzahl || 0, da && w.anzahl || 0), mengen, ...(x.foto ? {foto:x.foto} : {})};
+    if (da && !!w.dringend === teil.dringend && (w.notiz || '') === notiz && mengen.length === w.mengen.length && (w.anzahl || 0) === teil.anzahl && !x.foto) continue;
     if (!speichern('waren', w.id, teil, true)) return;
     vorher.push([w.id, alt]); neu.push(w.name);
   }
@@ -530,13 +551,18 @@ async function verkleinern(datei, max, guete) {
   } finally { URL.revokeObjectURL(u); }
 }
 const alsText = blob => new Promise((ja, nein) => { const l = new FileReader(); l.onload = () => ja(l.result); l.onerror = nein; l.readAsDataURL(blob); });
+// Gespeichertes Foto als Text mit Bilddaten, für Dateien zum Mitnehmen
+async function fotoText(f) {
+  if (!fotoAdresse(f)) return ''; if (f.startsWith('data:')) return f;
+  const a = await fetch(fotoAdresse(f)); if (!a.ok) throw 0; const b = await alsText(await a.blob()); if (!FOTO.test(b)) throw 0; return b;
+}
 const alsBlob = d => { const b = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], {type:d.slice(5, d.indexOf(';'))}); };
 // Gibt den Wert zurück, der im Rezept gespeichert wird
 const fotoAblegen = async blob => db ? (await ablage.upload(blob)).id : alsText(blob);
 const fotoGeht = () => !db || ablage;
-async function fotoLoeschen(rid, alt) {
-  const ok = await ketten['rezepte/' + rid];
-  if (ok && ablage && alt && !alt.startsWith('data:') && !Object.values(daten.rezepte).some(r => r.foto === alt)) ablage.delete(alt).catch(() => {});
+async function fotoLoeschen(pfad, alt) {
+  const ok = await ketten[pfad];
+  if (ok && ablage && alt && !alt.startsWith('data:') && ![...Object.values(daten.rezepte), ...Object.values(daten.waren)].some(r => r.foto === alt)) ablage.delete(alt).catch(() => {});
 }
 async function fotoNehmen(id, datei) {
   if (!bereit) return melden('Einen Moment, die Daten werden noch geladen.');
@@ -546,12 +572,32 @@ async function fotoNehmen(id, datei) {
   try {
     const foto = await fotoAblegen(blob), alt = daten.rezepte[id]?.foto;
     if (!daten.rezepte[id] || !speichern('rezepte', id, {foto}, true)) return;
-    zeichnen(true); melden('Foto gespeichert.'); if (alt) fotoLoeschen(id, alt);
-  } catch (e) { melden(e?.code === 'quota_or_state' ? 'Der Speicher für Fotos ist voll.' : 'Das Foto konnte nicht gespeichert werden. Bitte noch einmal versuchen.'); }
+    zeichnen(true); melden('Foto gespeichert.'); if (alt) fotoLoeschen('rezepte/' + id, alt);
+  } catch (e) { melden(fotoFehler(e)); }
+}
+const fotoFehler = e => e?.code === 'quota_or_state' ? 'Der Speicher für Fotos ist voll.' : 'Das Foto konnte nicht gespeichert werden. Bitte noch einmal versuchen.';
+// Foto einer Einkaufssache: klein reicht, damit Speicher und verschickte Listen klein bleiben
+async function wareFoto(datei) {
+  const b = bl;
+  try { const blob = await verkleinern(datei, 560, .65), bild = await alsText(blob); if (bl !== b || !$('#w-bild')) return; b.neu = blob; b.foto = bild; $('#w-bild').innerHTML = wareBildFeld(); }
+  catch { melden('Dieses Bild lässt sich nicht öffnen. Bitte ein anderes nehmen.'); }
+}
+let sichertGerade = false;
+async function wareSichern(w) {
+  const b = bl, alt = b.id ? daten.waren[b.id]?.foto || '' : ''; if (sichertGerade) return;
+  if (b.neu) {
+    if (!fotoGeht()) return melden('Fotos kann hier nur der Besitzer speichern.');
+    sichertGerade = true; try { w.foto = await fotoAblegen(b.neu); } catch (e) { return melden(fotoFehler(e)); } finally { sichertGerade = false; }
+  } else if (b.foto !== alt) w.foto = '';
+  const ok = b.id ? speichern('waren', b.id, w, true) : speichern('waren', freieKennung(w.name), {...w, imWagen:true, erledigt:false, mengen:[]});
+  if (!ok) return;
+  if (b.id && alt && w.foto !== undefined) fotoLoeschen('waren/' + b.id, alt);
+  if (!b.id) { ui.warensuche = ''; ui.auf = [...new Set([...ui.auf, w.kat])]; }
+  if (blatt.open) blatt.close(); zeichnen(); merken(); melden(b.id ? 'Gespeichert.' : `In den Wagen gelegt: ${w.name}`);
 }
 
 /* ---------- Mehr: Namen, Läden, Sicherung ---------- */
-const TEILE = [['rezepte','Rezepte','Zutaten, Schritte, Zeit und Geräte'],['fotos','Fotos','Eure Bilder der Gerichte'],['angaben','Wer mag was','Auch, was schon geprüft ist'],['sachen','Einkaufssachen','Mit Rubrik und Laden'],['wagen','Einkaufswagen','Was gerade drinliegt'],['wochenplan','Wochenplan',''],['einstellungen','Läden und Namen','']];
+const TEILE = [['rezepte','Rezepte','Zutaten, Schritte, Zeit und Geräte'],['fotos','Fotos','Eure Bilder der Gerichte'],['angaben','Wer mag was','Auch Favoriten und was geprüft ist'],['sachen','Einkaufssachen','Mit Rubrik, Laden und Foto'],['wagen','Einkaufswagen','Was gerade drinliegt'],['wochenplan','Wochenplan',''],['einstellungen','Läden und Namen','']];
 let sichern = TEILE.map(t => t[0]), datei = null, holen = [];
 const teilWahl = (a, liste, gewaehlt, zahl) => `<div class="teile">${liste.map(([id, n, t]) => `<label><input type="checkbox" id="${a}-${id}" data-teil="${a}" value="${id}" ${gewaehlt.includes(id) ? 'checked' : ''}><span><b>${n}${zahl ? ` (${zahl(id)})` : ''}</b>${t ? `<small>${t}</small>` : ''}</span></label>`).join('')}</div>`;
 let einbau = null;
@@ -575,16 +621,16 @@ const SACHFELDER = ['name','kat','laeden'], nurFelder = (o, f) => Object.fromEnt
 const umformen = (o, f) => Object.fromEntries(Object.entries(o).map(([id, x]) => [id, f(x)]).filter(x => x[1]));
 async function sicherungBauen(wahl) {
   const t = {}, d = klon(daten); let fehlt = 0;
-  if (wahl.includes('rezepte')) t.rezepte = umformen(d.rezepte, ({fuer, geprueft, foto, ...r}) => r);
-  if (wahl.includes('angaben')) t.angaben = umformen(d.rezepte, r => ({fuer:r.fuer || [], geprueft:!!r.geprueft, beispiel:!!r.beispiel}));
-  if (wahl.includes('sachen')) t.sachen = umformen(d.waren, w => nurFelder(w, SACHFELDER));
-  if (wahl.includes('wagen')) t.wagen = umformen(d.waren, w => w.imWagen && w);
+  if (wahl.includes('rezepte')) t.rezepte = umformen(d.rezepte, ({fuer, geprueft, foto, favorit, ...r}) => r);
+  if (wahl.includes('angaben')) t.angaben = umformen(d.rezepte, r => ({fuer:r.fuer || [], geprueft:!!r.geprueft, favorit:!!r.favorit, beispiel:!!r.beispiel}));
+  if (wahl.includes('sachen')) { t.sachen = umformen(d.waren, w => nurFelder(w, SACHFELDER));
+    for (const [id, w] of Object.entries(d.waren)) if (fotoAdresse(w.foto)) try { t.sachen[id].foto = await fotoText(w.foto); } catch { fehlt++; } }
+  if (wahl.includes('wagen')) t.wagen = umformen(d.waren, ({foto, ...w}) => w.imWagen && w);
   if (wahl.includes('wochenplan')) t.wochenplan = d.wochenplan;
   if (wahl.includes('einstellungen')) t.einstellungen = {haushalt:haus()};
   if (wahl.includes('fotos')) { t.fotos = {};
     for (const [id, r] of Object.entries(d.rezepte)) if (fotoAdresse(r.foto)) try {
-      if (r.foto.startsWith('data:')) t.fotos[id] = r.foto;
-      else { const a = await fetch(fotoAdresse(r.foto)); if (!a.ok) throw 0; const b = await alsText(await a.blob()); if (!FOTO.test(b)) throw 0; t.fotos[id] = b; }
+      t.fotos[id] = await fotoText(r.foto);
     } catch { fehlt++; } }
   return [{app:'kochbuch', version:1, datum:iso(new Date()), teile:t}, fehlt];
 }
@@ -603,25 +649,26 @@ async function sichernTun() {
 // Alles aus einer Datei wird geprüft und auf bekannte Felder begrenzt
 const txt = (x, n = 300) => typeof x === 'string' ? x.slice(0, n) : '', reihe = x => Array.isArray(x) ? x : [], plus = (x, sonst) => Number.isFinite(x) && x > 0 ? x : sonst;
 const katOk = x => RUBRIKEN.some(r => r[0] === x) ? x : 'sonst', texte = x => reihe(x).filter(y => typeof y === 'string' && y.trim()).map(y => y.slice(0, 80));
+const bildFeld = w => typeof w.foto === 'string' && FOTO.test(w.foto) ? {foto:w.foto} : {};
 const PRUEF = {
   rezepte:r => txt(r.titel).trim() && {titel:txt(r.titel), bild:GERICHT[r.bild] ? r.bild : 'topf', zeit:plus(r.zeit, 30), portionen:plus(r.portionen, 4), geraete:reihe(r.geraete).filter(g => Object.hasOwn(GERAET, g)), notiz:txt(r.notiz, 3000), quelle:txt(r.quelle, 1000), ...(Number.isFinite(r.reihe) ? {reihe:r.reihe} : {}), beispiel:!!r.beispiel, schritte:reihe(r.schritte).map(s => txt(s, 5000)).filter(Boolean),
     zutaten:reihe(r.zutaten).filter(x => x && txt(x.name).trim()).map(x => ({name:txt(x.name), menge:plus(x.menge, null), einheit:txt(x.einheit, 30), kat:katOk(x.kat), ...(x.vorrat ? {vorrat:true} : {}), ...(x.fest ? {fest:true} : {}), ...(txt(x.eins) ? {eins:txt(x.eins)} : {})}))},
   fotos:f => typeof f === 'string' && FOTO.test(f) && f,
-  angaben:a => ({fuer:texte(a.fuer), geprueft:!!a.geprueft, beispiel:!!a.beispiel}),
-  sachen:w => txt(w.name).trim() && {name:txt(w.name), kat:katOk(w.kat), laeden:texte(w.laeden)},
-  wagen:w => txt(w.name).trim() && {name:txt(w.name), kat:katOk(w.kat), laeden:texte(w.laeden), imWagen:true, erledigt:!!w.erledigt, dringend:!!w.dringend, selbst:!!w.selbst, notiz:txt(w.notiz), mengen:reihe(w.mengen).filter(m => m && typeof m === 'object').map(m => ({menge:plus(m.menge, null), einheit:txt(m.einheit, 30), von:txt(m.von), ...(txt(m.q) ? {q:txt(m.q)} : {})}))},
+  angaben:a => ({fuer:texte(a.fuer), geprueft:!!a.geprueft, favorit:!!a.favorit, beispiel:!!a.beispiel}),
+  sachen:w => txt(w.name).trim() && {name:txt(w.name), kat:katOk(w.kat), laeden:texte(w.laeden), ...bildFeld(w)},
+  wagen:w => txt(w.name).trim() && {name:txt(w.name), kat:katOk(w.kat), laeden:texte(w.laeden), imWagen:true, erledigt:!!w.erledigt, dringend:!!w.dringend, selbst:!!w.selbst, notiz:txt(w.notiz), anzahl:Math.min(999, Math.round(plus(w.anzahl, 0))), ...bildFeld(w), mengen:reihe(w.mengen).filter(m => m && typeof m === 'object').map(m => ({menge:plus(m.menge, null), einheit:txt(m.einheit, 30), von:txt(m.von), ...(txt(m.q) ? {q:txt(m.q)} : {})}))},
   wochenplan:p => { const l = reihe(p.essen).filter(e => e && (txt(e.rezept) || txt(e.text))).map(e => ({...(txt(e.rezept) ? {rezept:txt(e.rezept), personen:plus(e.personen, 4)} : {}), text:txt(e.text)})); return l.length && {essen:l}; },
   einstellungen:h => { const p = reihe(h.personen).filter(x => x && /^[\w-]{1,40}$/.test(x.id) && txt(x.name)).map(x => ({id:x.id, name:txt(x.name, 40)})); return p.length && {personen:p, laeden:texte(h.laeden)}; }
 };
 async function dateiLesen(f) {
   try {
-    let roh = await f.text();
-    if (/^\s*</.test(roh)) roh = new DOMParser().parseFromString(roh, 'text/html').getElementById('kochbuch-liste').textContent;
-    const d = JSON.parse(roh);
+    let roh = await f.text(), bilder = [];
+    if (/^\s*</.test(roh)) { const seite = new DOMParser().parseFromString(roh, 'text/html'); bilder = [...seite.querySelectorAll('img[data-i]')]; roh = seite.getElementById('kochbuch-liste').textContent; }
+    const d = JSON.parse(roh); bilder.forEach(b => { const w = d.waren?.[b.dataset.i]; if (w) w.foto = b.getAttribute('src'); });
     if (d?.app === 'kochbuch' && d.art === 'einkaufsliste') {
       if (!bereit) return melden('Einen Moment, die Daten werden noch geladen.');
       const l = reihe(d.waren).map(w => w && PRUEF.wagen(w)).filter(Boolean); if (!l.length) throw 0;
-      return listeHolen(l);
+      return await listeHolen(l);
     }
     if (d?.app !== 'kochbuch' || !d.teile) throw 0;
     const teile = {};
@@ -643,17 +690,21 @@ async function holenTun() {
   for (const id of new Set([...Object.keys(T.rezepte || {}), ...Object.keys(T.angaben || {}), ...Object.keys(T.fotos || {})])) {
     if (!gibt(id)) { ohne.add(id); continue; }
     plan.push(['rezepte', id, async () => {
-      const alt = daten.rezepte[id] || {fuer:[], geprueft:false}, neu = {...nurFelder(alt, ['fuer','geprueft','foto']), ...(T.rezepte?.[id] || alt), ...(T.angaben?.[id] || {})};
+      const alt = daten.rezepte[id] || {fuer:[], geprueft:false}, neu = {...nurFelder(alt, ['fuer','geprueft','foto','favorit']), ...(T.rezepte?.[id] || alt), ...(T.angaben?.[id] || {})};
       if (T.fotos?.[id]) { if (!fotoGeht()) throw 0; if (alt.foto !== T.fotos[id]) neu.foto = await fotoAblegen(alsBlob(T.fotos[id])); }
       return neu;
     }]);
   }
-  for (const id of new Set([...Object.keys(T.sachen || {}), ...Object.keys(T.wagen || {})])) plan.push(['waren', id, async () => ({...{imWagen:false, erledigt:false, dringend:false, notiz:'', mengen:[]}, ...daten.waren[id], ...(T.sachen?.[id] || {}), ...(T.wagen?.[id] || {})})]);
+  for (const id of new Set([...Object.keys(T.sachen || {}), ...Object.keys(T.wagen || {})])) plan.push(['waren', id, async () => {
+    const {foto, ...sache} = T.sachen?.[id] || {}, alt = daten.waren[id]?.foto, neu = {...{imWagen:false, erledigt:false, dringend:false, notiz:'', mengen:[]}, ...daten.waren[id], ...sache, ...(T.wagen?.[id] || {})};
+    if (foto && foto !== alt) { if (!fotoGeht()) throw 0; neu.foto = await fotoAblegen(alsBlob(foto)); } else if (alt) neu.foto = alt; else delete neu.foto;
+    return neu;
+  }]);
   for (const c of ['wochenplan', 'einstellungen']) for (const [id, x] of Object.entries(T[c] || {})) plan.push([c, id, async () => x]);
   holtGerade = true; let gut = 0, schlecht = 0;
   for (const [c, id, f] of plan) {
     melden(`Wird zurückgeholt: ${gut + schlecht + 1} von ${plan.length}`);
-    try { const alt = daten[c][id]?.foto, neu = await f(); if (!speichern(c, id, neu) || !await ketten[c + '/' + id]) throw 0; gut++; if (alt && alt !== neu.foto) fotoLoeschen(id, alt); } catch { schlecht++; }
+    try { const alt = daten[c][id]?.foto, neu = await f(); if (!speichern(c, id, neu) || !await ketten[c + '/' + id]) throw 0; gut++; if (alt && alt !== neu.foto) fotoLoeschen(c + '/' + id, alt); } catch { schlecht++; }
   }
   holtGerade = false; if (!schlecht) datei = null; zeichnen();
   melden(schlecht ? `${schlecht} von ${plan.length} Einträgen fehlen noch. Bitte noch einmal versuchen.` : ohne.size ? `Zurückgeholt. ${ohne.size} Angaben passten zu keinem Rezept.` : 'Alles ist zurückgeholt.');
@@ -696,9 +747,14 @@ const nurListe = () => { $('#inhalt').innerHTML = einkaufsort() ? einkaufListe()
 /* ---------- Bedienung ---------- */
 const tun = {
   fach:v => ui.fach = ui.fach === v ? '' : v,
-  'f-wer':v => ui.wer = umschalten(ui.wer, v), 'f-geraet':v => ui.geraete = umschalten(ui.geraete, v),
+  // Wer was mag, steht erst nach dem Prüfen fest. Beides zusammen fände nie etwas.
+  'f-wer':v => { ui.wer = umschalten(ui.wer, v); if (ui.stand === 'nein') ui.stand = ''; },
+  'f-favorit':() => ui.favorit = !ui.favorit, 'f-stand':v => { ui.stand = ui.stand === v ? '' : v; if (ui.stand === 'nein') ui.wer = []; },
+  favorit:id => speichern('rezepte', id, {favorit:!daten.rezepte[id].favorit}, true),
+  'fuer-n':v => { const i = v.lastIndexOf('|'); portionen[v.slice(0, i)] = +v.slice(i + 1); },
+  'f-geraet':v => ui.geraete = umschalten(ui.geraete, v),
   'f-zeit':v => ui.zeit = ui.zeit === +v ? 0 : +v, 'f-zutat':v => ui.zutaten = umschalten(ui.zutaten, v),
-  'f-weg':() => { Object.assign(ui, {wer:[], geraete:[], zeit:0, zutaten:[], suche:''}); zutatSuche = ''; },
+  'f-weg':() => { Object.assign(ui, {wer:[], geraete:[], zeit:0, zutaten:[], favorit:false, stand:'', suche:''}); zutatSuche = ''; },
   mehr:id => portionen[id] = Math.min(99, zielPortionen(rezepte().find(r => r.id === id)) + 1),
   weniger:id => portionen[id] = Math.max(1, zielPortionen(rezepte().find(r => r.id === id)) - 1),
   schritt:i => { const id = ort().slice(7); erledigt[id] = umschalten(erledigt[id] || [], +i); },
@@ -711,15 +767,15 @@ const tun = {
   dringend:id => speichern('waren', id, {dringend:!daten.waren[id].dringend}, true),
   aendern:() => { ui.aendern = !ui.aendern; },
   rein:id => {
-    const w = daten.waren[id], alt = {imWagen:!!w.imWagen, erledigt:!!w.erledigt, dringend:!!w.dringend, notiz:w.notiz || '', mengen:w.mengen || []};
-    if (!speichern('waren', id, {imWagen:!w.imWagen, selbst:!w.imWagen, erledigt:false, dringend:false, notiz:'', mengen:[]}, true)) return;
+    const w = daten.waren[id], alt = {imWagen:!!w.imWagen, erledigt:!!w.erledigt, dringend:!!w.dringend, notiz:w.notiz || '', anzahl:w.anzahl || 0, mengen:w.mengen || []};
+    if (!speichern('waren', id, {imWagen:!w.imWagen, selbst:!w.imWagen, erledigt:false, dringend:false, notiz:'', anzahl:0, mengen:[]}, true)) return;
     if (w.imWagen) melden(`Aus dem Wagen genommen: ${w.name}`, 'Zurücklegen', () => speichern('waren', id, alt, true));
   },
   ware:id => { wareFenster(id); return 1; }, 'ware-neu':v => { wareFenster('', v); return 1; },
   abschliessen:() => {
     const weg = waren().filter(w => w.imWagen && w.erledigt);
-    for (const w of weg) if (!speichern('waren', w.id, {imWagen:false, erledigt:false, dringend:false, notiz:'', mengen:[]}, true)) return;
-    melden('Weggeräumt. Die Sachen bleiben zur Auswahl gespeichert.', 'Rückgängig', () => weg.forEach(w => speichern('waren', w.id, {imWagen:true, erledigt:true, dringend:!!w.dringend, notiz:w.notiz || '', mengen:w.mengen}, true)));
+    for (const w of weg) if (!speichern('waren', w.id, {imWagen:false, erledigt:false, dringend:false, notiz:'', anzahl:0, mengen:[]}, true)) return;
+    melden('Weggeräumt. Die Sachen bleiben zur Auswahl gespeichert.', 'Rückgängig', () => weg.forEach(w => speichern('waren', w.id, {imWagen:true, erledigt:true, dringend:!!w.dringend, notiz:w.notiz || '', anzahl:w.anzahl || 0, mengen:w.mengen}, true)));
   },
   zu:() => { blatt.close(); return 1; },
   'bl-wahl':(v, el) => { const i = v.indexOf('|'), n = v.slice(0, i); bl[n] = umschalten(bl[n], v.slice(i + 1)); el.setAttribute('aria-pressed', bl[n].includes(v.slice(i + 1))); return 1; },
@@ -735,11 +791,15 @@ const tun = {
   'w-sichern':() => {
     const name = $('#w-name').value.trim(); if (!name) { melden('Die Sache braucht einen Namen.'); return 1; }
     if (waren().some(w => w.id !== bl.id && klein(w.name) === klein(name))) { melden(`„${name}“ gibt es schon.`); return 1; }
-    const w = {name, kat:$('#w-kat').value, laeden:bl.laeden, notiz:$('#w-notiz').value.trim(), dringend:$('#w-eil').checked};
-    const ok = bl.id ? speichern('waren', bl.id, w, true) : speichern('waren', freieKennung(name), {...w, imWagen:true, erledigt:false, mengen:[]});
-    if (!ok) return 1; if (!bl.id) { ui.warensuche = ''; ui.auf = [...new Set([...ui.auf, w.kat])]; } blatt.close(); melden(bl.id ? 'Gespeichert.' : `In den Wagen gelegt: ${name}`);
+    wareSichern({name, kat:$('#w-kat').value, laeden:bl.laeden, notiz:$('#w-notiz').value.trim(), dringend:$('#w-eil').checked, anzahl:bl.anzahl}); return 1;
   },
-  'w-raus':id => { speichern('waren', id, {imWagen:false, erledigt:false, dringend:false, notiz:'', mengen:[]}, true); blatt.close(); },
+  'w-n':v => { const n = Math.min(999, Math.max(1, (bl.anzahl || 1) + +v)); bl.anzahl = n; $('#w-n').textContent = n; return 1; },
+  'w-foto-weg':() => { bl.foto = ''; bl.neu = null; $('#w-bild').innerHTML = wareBildFeld(); return 1; },
+  'foto-gross':id => { const w = daten.waren[id]; oeffnen(esc(w.name), `<img class="grossfoto" src="${fotoAdresse(w.foto)}" alt="Foto von ${esc(w.name)}">`, ''); return 1; },
+  anzahl:id => { anzahlFenster(id); return 1; },
+  'anzahl-nimm':v => { const i = v.lastIndexOf('|'); if (!speichern('waren', v.slice(0, i), {anzahl:+v.slice(i + 1)}, true)) return 1; blatt.close(); },
+  'anzahl-zahl':id => { const n = Math.round(zahlLesen($('#a-zahl').value)); if (!n || n > 999) { melden('Bitte eine Zahl antippen oder eintragen.'); return 1; } if (!speichern('waren', id, {anzahl:n}, true)) return 1; blatt.close(); },
+  'w-raus':id => { speichern('waren', id, {imWagen:false, erledigt:false, dringend:false, notiz:'', anzahl:0, mengen:[]}, true); blatt.close(); },
   'w-loeschen':id => { const alt = klon(daten.waren[id]); if (!speichern('waren', id, null)) return 1; blatt.close(); melden(`Gelöscht: ${alt.name}`, 'Rückgängig', () => speichern('waren', id, alt)); },
 's-sichern':() => {
     const h = haus(), laeden = [...new Set($('#s-laeden').value.split(',').map(s => s.trim()).filter(Boolean))];
@@ -775,7 +835,7 @@ const tun = {
   't-los':() => { const n = zahlLesen($('#t-min').value); if (!n || n > 1440) { melden('Bitte die Minuten als Zahl eintragen.'); return 1; } timerStart(Math.round(n * 60), bl.name); blatt.close(); return 1; },
   't-pause':id => { const t = timer.find(x => x.id === id); if (t.rest) { t.ende = Date.now() + t.rest; delete t.rest; } else if (t.ende > Date.now()) t.rest = t.ende - Date.now(); timerZeigen(); return 1; },
   't-weg':id => { timer = timer.filter(x => x.id !== id); timerZeigen(); return 1; },
-  'foto-weg':id => { const alt = daten.rezepte[id].foto; if (speichern('rezepte', id, {foto:''}, true)) { fotoLoeschen(id, alt); melden('Foto entfernt.'); } },
+  'foto-weg':id => { const alt = daten.rezepte[id].foto; if (speichern('rezepte', id, {foto:''}, true)) { fotoLoeschen('rezepte/' + id, alt); melden('Foto entfernt.'); } },
   meld:() => { const f = meldTun; MELDUNG.innerHTML = ''; f?.(); },
   'e-bild':v => { entwurf.bild = v; }, 'e-geraet':v => { entwurf.geraete = umschalten(entwurf.geraete, v); },
   'e-zut-neu':() => { entwurf.zutaten.push({name:'',menge:'',einheit:'g',kat:'sonst'}); zeichnen(); $('#e-zn' + (entwurf.zutaten.length - 1)).focus(); return 1; },
@@ -810,12 +870,13 @@ document.addEventListener('input', e => {
   }
 });
 // Foto nicht erreichbar: die Zeichnung springt ein
-document.addEventListener('error', e => { if (e.target.matches?.('img.foto')) e.target.outerHTML = gericht(e.target.dataset.bild); }, true);
+document.addEventListener('error', e => { const t = e.target; if (t.matches?.('img.foto')) t.outerHTML = gericht(t.dataset.bild); else if (t.matches?.('img.wfoto')) t.outerHTML = wareBild(t.dataset.name, t.dataset.kat); }, true);
 // Zutat umbenannt: die Platzhalter in den Schritten ziehen mit um
 document.addEventListener('focusin', e => { if (/^zutaten\.\d+\.name$/.test(e.target.dataset?.f)) e.target.dataset.vorher = e.target.value; });
 document.addEventListener('change', e => {
   const q = e.target;
   if (q.id === 'foto' && q.files[0]) { fotoNehmen(q.dataset.id, q.files[0]); q.value = ''; return; }
+  if (q.id === 'w-foto' && q.files[0]) { wareFoto(q.files[0]); q.value = ''; return; }
   if ((q.id === 'datei' || q.id === 'liste') && q.files[0]) { dateiLesen(q.files[0]); q.value = ''; return; }
   if (q.dataset?.teil) { const l = umschalten(q.dataset.teil === 's' ? sichern : holen, q.value); if (q.dataset.teil === 's') sichern = l; else holen = l; return; }
   const t = e.target; if (!entwurf || !/^zutaten\.\d+\.name$/.test(t.dataset?.f)) return;
