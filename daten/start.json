@@ -1,0 +1,601 @@
+{
+ "rezepte": {
+  "pfannkuchen": {
+   "titel": "Pfannkuchen",
+   "bild": "pfannkuchen",
+   "zeit": 30,
+   "geraete": [
+    "herd"
+   ],
+   "fuer": [
+    "papa",
+    "mama",
+    "tochter",
+    "sohn"
+   ],
+   "portionen": 4,
+   "geprueft": true,
+   "notiz": "Ergibt bei 4 Personen etwa 8 Stück.",
+   "zutaten": [
+    {
+     "name": "Mehl",
+     "menge": 250,
+     "einheit": "g",
+     "kat": "vorrat"
+    },
+    {
+     "name": "Milch",
+     "menge": 500,
+     "einheit": "ml",
+     "kat": "kuehl"
+    },
+    {
+     "name": "Eier",
+     "menge": 3,
+     "einheit": "",
+     "kat": "kuehl",
+     "eins": "Ei"
+    },
+    {
+     "name": "Zucker",
+     "menge": 1,
+     "einheit": "EL",
+     "kat": "vorrat",
+     "vorrat": true
+    },
+    {
+     "name": "Salz",
+     "menge": 1,
+     "einheit": "Prise",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Butter",
+     "menge": 40,
+     "einheit": "g",
+     "kat": "kuehl"
+    },
+    {
+     "name": "Apfelmus",
+     "menge": 200,
+     "einheit": "g",
+     "kat": "vorrat"
+    }
+   ],
+   "schritte": [
+    "[Mehl], [Zucker] und [Salz] in einer großen Schüssel mischen.",
+    "[Milch] nach und nach dazugießen und mit dem Schneebesen glatt rühren.",
+    "[Eier] unterrühren, bis keine Klümpchen mehr da sind. Den Teig 10 Minuten stehen lassen.",
+    "Eine Pfanne auf mittlerer Hitze heiß werden lassen. Für jeden Pfannkuchen ein kleines Stück Butter darin schmelzen. Insgesamt sind das [Butter].",
+    "Eine Kelle Teig in die Pfanne geben, schwenken und 1 bis 2 Minuten backen, bis die Oberseite fest ist. Wenden und 1 Minute fertig backen.",
+    "Den restlichen Teig genauso backen. Mit [Apfelmus] servieren."
+   ],
+   "beispiel": true,
+   "quelle": "",
+   "reihe": 0
+  },
+  "lachs-reis": {
+   "titel": "Lachs mit Reis und Zitronen-Dill-Soße",
+   "bild": "lachs",
+   "zeit": 45,
+   "geraete": [
+    "thermomix"
+   ],
+   "fuer": [
+    "papa",
+    "mama"
+   ],
+   "portionen": 4,
+   "geprueft": true,
+   "notiz": "Die Wassermenge bleibt immer gleich, damit genug Dampf entsteht. Für mehr als 4 Personen in zwei Durchgängen garen. Der Lachs ist fertig, wenn er sich leicht zerteilen lässt.",
+   "zutaten": [
+    {
+     "name": "Lachsfilet",
+     "menge": 500,
+     "einheit": "g",
+     "kat": "fleisch"
+    },
+    {
+     "name": "Reis",
+     "menge": 300,
+     "einheit": "g",
+     "kat": "vorrat"
+    },
+    {
+     "name": "Wasser",
+     "menge": 1200,
+     "einheit": "ml",
+     "kat": "trinken",
+     "fest": true,
+     "vorrat": true
+    },
+    {
+     "name": "Sahne",
+     "menge": 150,
+     "einheit": "ml",
+     "kat": "kuehl"
+    },
+    {
+     "name": "Mehl",
+     "menge": 30,
+     "einheit": "g",
+     "kat": "vorrat"
+    },
+    {
+     "name": "Butter",
+     "menge": 20,
+     "einheit": "g",
+     "kat": "kuehl"
+    },
+    {
+     "name": "Zitronen",
+     "menge": 1,
+     "einheit": "",
+     "kat": "obst",
+     "eins": "Zitrone"
+    },
+    {
+     "name": "Dill",
+     "menge": 0.5,
+     "einheit": "Bund",
+     "kat": "gemuese"
+    },
+    {
+     "name": "Gemüsebrühe (Pulver)",
+     "menge": 1,
+     "einheit": "TL",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Salz",
+     "menge": 1,
+     "einheit": "TL",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "etwas",
+     "kat": "gewuerz",
+     "vorrat": true
+    }
+   ],
+   "schritte": [
+    "Gareinsatz in den Mixtopf hängen und [Reis] hineingeben. [Wasser] und [Salz] darüber geben.",
+    "[Lachsfilet] in den Varoma legen und mit [Pfeffer] würzen. [Zitronen] auspressen und die Hälfte vom Saft über den Lachs träufeln.",
+    "Varoma aufsetzen und 25 Minuten / Varoma / Stufe 4 garen.",
+    "Reis und Lachs warm stellen. [=300 ml Garflüssigkeit] auffangen, den Rest wegschütten.",
+    "Die aufgefangene Flüssigkeit mit [Sahne], [Mehl], [Butter] und [Gemüsebrühe (Pulver)] in den Mixtopf geben und 4 Minuten / 100 °C / Stufe 3 kochen.",
+    "[Dill] fein hacken und mit dem restlichen Zitronensaft 5 Sekunden / Stufe 3 unterrühren. Alles zusammen anrichten."
+   ],
+   "beispiel": true,
+   "quelle": "",
+   "reihe": 1
+  },
+  "nudeln-tomatensosse": {
+   "titel": "Nudeln mit Tomatensoße",
+   "bild": "nudeln",
+   "zeit": 25,
+   "geraete": [
+    "herd"
+   ],
+   "fuer": [
+    "papa",
+    "mama",
+    "tochter",
+    "sohn"
+   ],
+   "portionen": 4,
+   "geprueft": true,
+   "notiz": "",
+   "zutaten": [
+    {
+     "name": "Nudeln",
+     "menge": 500,
+     "einheit": "g",
+     "kat": "vorrat"
+    },
+    {
+     "name": "Gehackte Tomaten",
+     "menge": 800,
+     "einheit": "g",
+     "kat": "vorrat"
+    },
+    {
+     "name": "Zwiebeln",
+     "menge": 1,
+     "einheit": "",
+     "kat": "gemuese",
+     "eins": "Zwiebel"
+    },
+    {
+     "name": "Knoblauchzehen",
+     "menge": 2,
+     "einheit": "",
+     "kat": "gemuese",
+     "eins": "Knoblauchzehe"
+    },
+    {
+     "name": "Olivenöl",
+     "menge": 2,
+     "einheit": "EL",
+     "kat": "vorrat",
+     "vorrat": true
+    },
+    {
+     "name": "Tomatenmark",
+     "menge": 1,
+     "einheit": "EL",
+     "kat": "vorrat"
+    },
+    {
+     "name": "Zucker",
+     "menge": 1,
+     "einheit": "TL",
+     "kat": "vorrat",
+     "vorrat": true
+    },
+    {
+     "name": "Oregano",
+     "menge": 1,
+     "einheit": "TL",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "etwas",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "etwas",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Parmesan",
+     "menge": 80,
+     "einheit": "g",
+     "kat": "kuehl"
+    }
+   ],
+   "schritte": [
+    "[Zwiebeln] und [Knoblauchzehen] schälen und fein würfeln.",
+    "[Olivenöl] in einem Topf erhitzen. Zwiebel und Knoblauch darin 3 Minuten glasig braten.",
+    "[Tomatenmark] dazugeben und 1 Minute mitbraten.",
+    "[Gehackte Tomaten], [Zucker] und [Oregano] einrühren. Mit Deckel 15 Minuten leise köcheln lassen.",
+    "Inzwischen [Nudeln] in reichlich Salzwasser nach Packung kochen und abgießen.",
+    "Die Soße mit [Salz] und [Pfeffer] abschmecken, über die Nudeln geben und [Parmesan] darüber reiben."
+   ],
+   "beispiel": true,
+   "quelle": "",
+   "reihe": 2
+  },
+  "kartoffelbrei-fischstaebchen": {
+   "titel": "Kartoffelbrei mit Fischstäbchen und Kräutersoße",
+   "bild": "fischstaebchen",
+   "zeit": 40,
+   "geraete": [
+    "herd",
+    "backofen"
+   ],
+   "fuer": [],
+   "portionen": 4,
+   "geprueft": false,
+   "notiz": "",
+   "zutaten": [
+    {
+     "name": "Kartoffeln",
+     "menge": 1000,
+     "einheit": "g",
+     "kat": "gemuese"
+    },
+    {
+     "name": "Fischstäbchen",
+     "menge": 16,
+     "einheit": "",
+     "kat": "tk"
+    },
+    {
+     "name": "Milch",
+     "menge": 200,
+     "einheit": "ml",
+     "kat": "kuehl"
+    },
+    {
+     "name": "Butter",
+     "menge": 50,
+     "einheit": "g",
+     "kat": "kuehl"
+    },
+    {
+     "name": "Naturjoghurt",
+     "menge": 250,
+     "einheit": "g",
+     "kat": "kuehl"
+    },
+    {
+     "name": "Mayonnaise",
+     "menge": 2,
+     "einheit": "EL",
+     "kat": "vorrat"
+    },
+    {
+     "name": "Zitronensaft",
+     "menge": 1,
+     "einheit": "EL",
+     "kat": "obst"
+    },
+    {
+     "name": "Schnittlauch",
+     "menge": 0.5,
+     "einheit": "Bund",
+     "kat": "gemuese"
+    },
+    {
+     "name": "Muskat",
+     "menge": 1,
+     "einheit": "Prise",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Salz",
+     "menge": null,
+     "einheit": "etwas",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "etwas",
+     "kat": "gewuerz",
+     "vorrat": true
+    }
+   ],
+   "schritte": [
+    "[Kartoffeln] schälen, in Stücke schneiden und in Salzwasser etwa 20 Minuten weich kochen.",
+    "Backofen auf 220 °C Ober- und Unterhitze vorheizen. [Fischstäbchen] auf ein Blech mit Backpapier legen und etwa 15 Minuten backen. Nach der Hälfte wenden.",
+    "Für die Soße [Schnittlauch] klein schneiden. Mit [Naturjoghurt], [Mayonnaise] und [Zitronensaft] verrühren. Mit [Salz] und [Pfeffer] abschmecken.",
+    "[Milch] und [Butter] in einem kleinen Topf erwärmen.",
+    "Kartoffeln abgießen und stampfen. Die warme Milch mit der Butter unterrühren und mit [Muskat] würzen.",
+    "Kartoffelbrei, Fischstäbchen und Soße zusammen anrichten."
+   ],
+   "beispiel": true,
+   "quelle": "",
+   "reihe": 3
+  },
+  "haehnchen-pommes": {
+   "titel": "Hähnchenschenkel mit Pommes",
+   "bild": "haehnchen",
+   "zeit": 50,
+   "geraete": [
+    "airfryer"
+   ],
+   "fuer": [],
+   "portionen": 4,
+   "geprueft": false,
+   "notiz": "Die Zeiten hängen von der Größe der Fritteuse ab. Nur so viel einfüllen, dass noch Luft zwischen den Stücken ist.",
+   "zutaten": [
+    {
+     "name": "Hähnchenunterschenkel",
+     "menge": 8,
+     "einheit": "",
+     "kat": "fleisch",
+     "eins": "Hähnchenunterschenkel"
+    },
+    {
+     "name": "Pommes",
+     "menge": 800,
+     "einheit": "g",
+     "kat": "tk"
+    },
+    {
+     "name": "Öl",
+     "menge": 2,
+     "einheit": "EL",
+     "kat": "vorrat",
+     "vorrat": true
+    },
+    {
+     "name": "Paprikapulver",
+     "menge": 2,
+     "einheit": "TL",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Salz",
+     "menge": 1,
+     "einheit": "TL",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Pfeffer",
+     "menge": null,
+     "einheit": "etwas",
+     "kat": "gewuerz",
+     "vorrat": true
+    },
+    {
+     "name": "Ketchup",
+     "menge": 100,
+     "einheit": "g",
+     "kat": "vorrat"
+    }
+   ],
+   "schritte": [
+    "[Öl], [Paprikapulver], [Salz] und [Pfeffer] verrühren.",
+    "[Hähnchenunterschenkel] trocken tupfen und rundherum mit dem Würzöl einreiben.",
+    "Hähnchen bei 180 °C etwa 25 Minuten garen. Nach der Hälfte wenden. Es ist fertig, wenn am Knochen klarer Saft austritt (innen mindestens 75 °C).",
+    "Hähnchen abgedeckt warm halten. [Pommes] bei 200 °C etwa 18 Minuten garen und zwischendurch zweimal schütteln.",
+    "Das Hähnchen für die letzten 2 Minuten wieder dazulegen. Mit [Ketchup] servieren."
+   ],
+   "beispiel": true,
+   "quelle": "",
+   "reihe": 4
+  }
+ },
+ "waren": {
+  "eier": {
+   "name": "Eier",
+   "kat": "kuehl",
+   "laeden": [
+    "Aldi",
+    "Marktkauf"
+   ],
+   "imWagen": true,
+   "dringend": true,
+   "erledigt": false,
+   "notiz": "10 Stück",
+   "mengen": []
+  },
+  "brot": {
+   "name": "Brot",
+   "kat": "back",
+   "laeden": [
+    "Aldi",
+    "Marktkauf"
+   ],
+   "imWagen": true,
+   "dringend": true,
+   "erledigt": false,
+   "notiz": "",
+   "mengen": []
+  },
+  "broetchen": {
+   "name": "Brötchen",
+   "kat": "back",
+   "laeden": [
+    "Marktkauf"
+   ],
+   "imWagen": true,
+   "dringend": false,
+   "erledigt": false,
+   "notiz": "6 Stück",
+   "mengen": []
+  },
+  "aepfel": {
+   "name": "Äpfel",
+   "kat": "obst",
+   "laeden": [
+    "Aldi",
+    "Marktkauf"
+   ],
+   "imWagen": true,
+   "dringend": false,
+   "erledigt": false,
+   "notiz": "",
+   "mengen": []
+  },
+  "bananen": {
+   "name": "Bananen",
+   "kat": "obst",
+   "laeden": [
+    "Aldi"
+   ],
+   "imWagen": false,
+   "dringend": false,
+   "erledigt": false,
+   "notiz": "",
+   "mengen": []
+  },
+  "milch": {
+   "name": "Milch",
+   "kat": "kuehl",
+   "laeden": [
+    "Aldi"
+   ],
+   "imWagen": true,
+   "dringend": true,
+   "erledigt": false,
+   "notiz": "2 Liter",
+   "mengen": []
+  },
+  "butter": {
+   "name": "Butter",
+   "kat": "kuehl",
+   "laeden": [
+    "Aldi",
+    "Marktkauf"
+   ],
+   "imWagen": false,
+   "dringend": false,
+   "erledigt": false,
+   "notiz": "",
+   "mengen": []
+  },
+  "kaese": {
+   "name": "Käse",
+   "kat": "kuehl",
+   "laeden": [
+    "Aldi",
+    "Marktkauf"
+   ],
+   "imWagen": false,
+   "dringend": false,
+   "erledigt": false,
+   "notiz": "",
+   "mengen": []
+  },
+  "hackfleisch": {
+   "name": "Hackfleisch",
+   "kat": "fleisch",
+   "laeden": [
+    "Marktkauf"
+   ],
+   "imWagen": true,
+   "dringend": true,
+   "erledigt": false,
+   "notiz": "500 g",
+   "mengen": []
+  },
+  "toilettenpapier": {
+   "name": "Toilettenpapier",
+   "kat": "haushalt",
+   "laeden": [
+    "Aldi"
+   ],
+   "imWagen": true,
+   "dringend": false,
+   "erledigt": false,
+   "notiz": "",
+   "mengen": []
+  }
+ },
+ "einstellungen": {
+  "haushalt": {
+   "personen": [
+    {
+     "id": "papa",
+     "name": "Papa"
+    },
+    {
+     "id": "mama",
+     "name": "Mama"
+    },
+    {
+     "id": "tochter",
+     "name": "Tochter"
+    },
+    {
+     "id": "sohn",
+     "name": "Sohn"
+    }
+   ],
+   "laeden": [
+    "Aldi",
+    "Marktkauf"
+   ]
+  }
+ }
+}

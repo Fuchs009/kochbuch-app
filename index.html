@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Unser Kochbuch</title>
+<meta name="claude:search" content="Familien-Kochbuch mit Einkaufsliste auf Deutsch. Rezepte lassen sich nach Personen, Küchengeräten, Zeit und Zutaten filtern, auf Portionen umrechnen, prüfen und bearbeiten. Dazu Wochenplan, Küchentimer, eigene Fotos und Datensicherung. Die Einkaufsliste hat Rubriken und Läden. Gelbe Kopfzeile, gezeichnete Gerichte und Lebensmittel. Rezeptbuch, Rezepte-App, Einkaufszettel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffcf33">
+<meta name="apple-mobile-web-app-title" content="Kochbuch">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="fuchsfenster.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="band">
+  <div class="wrap kopf">
+    <img class="logo" src="icon-192.png" alt="" width="52" height="52">
+    <h1>Unser Kochbuch</h1>
+    <a class="rund" id="mehr" href="#mehr" aria-label="Sichern und Einstellungen"></a>
+    <nav aria-label="Bereiche" id="nav"></nav>
+  </div>
+  <div class="wrap" id="oben"></div>
+</header>
+<main class="wrap" id="inhalt"><p class="leer">Das Kochbuch wird geladen …</p></main>
+<dialog id="blatt" aria-labelledby="blatt-titel"></dialog>
+<div id="timer" aria-label="Laufende Timer"></div>
+<div id="meldung" role="status" aria-live="polite"></div>
+<script src="bilder.js"></script>
+<script src="neuigkeiten.js"></script>
+<script src="fuchsfenster.js"></script>
+<script src="app.js"></script>
+<script src="zentrale.js"></script>
+</body>
+</html>
