@@ -3,7 +3,7 @@
 (() => {
   const {$, ort, tun, z, oeffnen} = window.Kochbuch;
   const taste = (i, t = '', art = '') => `<span class="knopf ${art}">${i ? z(i) : ''}${t}</span>`, hell = (i, t) => taste(i, t, 'zwei'), chip = (t, an) => `<span class="chip" ${an ? 'data-an' : ''}>${t}</span>`;
-  const rund = (i, art = '') => `<span class="izeichen ${art}">${z(i)}</span>`, feld = t => `<span class="ifeld">${t}</span>`, kreis = (i, art) => `<span class="ikreis ${art}">${z(i)}</span>`, reihe = (...x) => `<span class="ireihe">${x.join('')}</span>`;
+  const zart = a => `<span class="art art-${a}">${z(ART[a].i)}</span>`, rund = (i, art = '') => `<span class="izeichen ${art}">${z(i)}</span>`, feld = t => `<span class="ifeld">${t}</span>`, kreis = (i, art) => `<span class="ikreis ${art}">${z(i)}</span>`, reihe = (...x) => `<span class="ireihe">${x.join('')}</span>`;
   const sache = (n, kat) => wareBild(n, kat), geraet = g => svg48(GERAET[g].bild), gesicht = i => `<svg viewBox="0 0 48 48">${anfang(['Papa', 'Mama', 'Tochter', 'Sohn'][i], i)}</svg>`, pfeil = z('vor');
 
   const EINTRAGEN = ['plus', 'Wie trage ich ein Rezept ein?', [
@@ -42,14 +42,22 @@
         [kreis('ok', 'ja'), '<b>Geprüft.</b> Ihr habt es gekocht und wisst, wer es mag.'],
         [kreis('uhr', 'nein'), '<b>Nicht geprüft.</b> Noch nie gekocht, die Zeit ist geschätzt.'],
         [rund('stern', 'gold'), '<b>Favorit.</b> Steht in der Liste immer vorn.'],
-        [rund('blatt', 'gruen'), '<b>Vegetarisch.</b> Das legt ihr selbst fest.']],
+        [rund('blatt'), '<b>Art.</b> Hier gebt ihr an, ob es vegetarisch, mit Fleisch oder mit Fisch ist.']],
         'Einfach auf ein Zeichen tippen, dann ändert ihr es.'],
+      ['blatt', 'Vegetarisch, Fleisch oder Fisch?', [
+        [rund('blatt'), 'Auf das Blatt an der Karte tippen. Oder das Rezept öffnen, dort steht es unter dem Namen.'],
+        [zart('vegetarisch'), '<b>Vegetarisch</b>'],
+        [zart('nichtvegetarisch'), '<b>Nicht vegetarisch</b>'],
+        [reihe(zart('fleisch'), zart('fisch')), '<b>Fleisch</b> oder <b>Fisch</b> ist drin.'],
+        [reihe(zart('vegetarisch'), zart('nichtvegetarisch')), 'Geht beides? Dann beide antippen und im Rezept als Notiz dazuschreiben, wie.']],
+        'Ihr könnt so viele antippen, wie passen. Noch ein Tipp nimmt das Zeichen wieder weg.'],
       ['lupe', 'Wie finde ich das richtige Gericht?', [
         [feld(z('lupe') + 'Nudeln'), 'Oben einen Namen oder eine Zutat eintippen.'],
         [reihe(gesicht(0), gesicht(3)), '<b>Wer?</b> Nur was alle Ausgewählten mögen.'],
         [reihe(geraet('herd'), geraet('grill')), '<b>Geräte:</b> Was ihr mit genau diesen Geräten kochen könnt. Darunter steht, wofür ihr noch andere braucht.'],
         [reihe(sache('Kartoffeln', 'gemuese'), sache('Milch', 'kuehl')), '<b>Zutaten:</b> Nur Rezepte, in denen alle gewählten Zutaten vorkommen.'],
-        [reihe(chip('Geprüft', 1), chip('Vegetarisch', 1)), 'Die Reihe darunter lässt sich dazu antippen.']],
+        [reihe(zart('vegetarisch'), zart('fisch')), '<b>Art:</b> Alles, was mindestens eins der gewählten Zeichen hat.'],
+        [reihe(chip('Geprüft', 1), chip('Favoriten', 1)), 'Auch das lässt sich dazu antippen.']],
         'Fehlt ein Rezept? Dann ist meist noch ein Filter an. „Filter löschen“ zeigt wieder alle.'],
       PRUEFEN, DATEI]],
     rezept:['Kochen', 0, [
@@ -73,7 +81,7 @@
       ['stift', 'Ändern oder verschicken?', [
         [rund('stift'), 'Der Stift öffnet das Rezept zum Ändern oder Löschen.'],
         [rund('senden'), 'Der Flieger verschickt es: als Nachricht zum Lesen oder als Datei für ein anderes Kochbuch.'],
-        [reihe(rund('stern', 'gold'), rund('blatt', 'gruen')), 'Favorit und vegetarisch gehen auch hier.']], '']]],
+        [reihe(rund('stern', 'gold'), zart('vegetarisch'), zart('fleisch')), 'Favorit und die Art könnt ihr auch hier antippen.']], '']]],
     bearbeiten:['Rezept schreiben', 0, [
       [...EINTRAGEN.slice(0, 2), EINTRAGEN[2].slice(1), EINTRAGEN[3]], KLAMMER,
       ['wagen', 'Was heißt „Haben wir meistens zu Hause“?', [

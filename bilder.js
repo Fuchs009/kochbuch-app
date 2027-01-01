@@ -54,6 +54,8 @@ const GERAET = {
   mixer:{name:'Mixer',bild:linie('<path d="M7 21v-3a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v3a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3zM14 11V9a3 3 0 0 1 3-3h17M17 24v5M31 24v5"/><ellipse cx="17" cy="35.500" rx="4.500" ry="6.500"/><ellipse cx="31" cy="35.500" rx="4.500" ry="6.500"/>')},
   grill:{name:'Grill',bild:linie('<path d="M7 23h34a17 11 0 0 1-34 0zM10 18a14 10 0 0 1 28 0M24 8V5M17 33l-5 10M31 33l5 10M15 38h18"/>')}
 };
+// Kennzeichen am Rezept, mehrere gleichzeitig sind erlaubt. Der Schlüssel ist das Feld im Rezept.
+const ART = {vegetarisch:{name:'Vegetarisch', i:'blatt'}, nichtvegetarisch:{name:'Nicht vegetarisch', i:'blattweg'}, fleisch:{name:'Fleisch', i:'keule'}, fisch:{name:'Fisch', i:'fisch'}}, ARTEN = Object.keys(ART);
 const FARBEN = ['#1f5f60','#a5502a','#6b4a6e','#5f6b2f','#2f5688','#8c3b52','#7a5a1e','#3d6b4f','#4d4a86','#8a4b73','#54606b','#6e4331'];
 const anfang = (name, i) => `<circle cx="24" cy="24" r="21" fill="${FARBEN[i] || '#68736f'}"/><text x="24" y="31.500" text-anchor="middle" font-size="21" font-weight="600" fill="#fff">${(name.trim()[0] || '?').toUpperCase().replace(/[<&]/, '')}</text>`;
 
@@ -66,6 +68,9 @@ const Z = {
   eile:'<path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500h.1"/>',
   blatt:'<path class="fl" d="M5 19C3 10 9 4 20 4c1 11-5 17-13 15z"/><path d="M4 21c2-5 5-8 10-11"/>',
+  blattweg:'<path class="fl" d="M5 19C3 10 9 4 20 4c1 11-5 17-13 15z"/><path d="M4 21c2-5 5-8 10-11"/><path d="M3 4l18 17"/>',
+  keule:'<path class="fl" d="M9 15.500C5 9 9 3 15 3c5 0 7 5 5 9s-7 5-11 3.500z"/><path d="M9 15.500l-3.500 3.500M5.500 19a1.800 1.800 0 1 0-2.500-.5 1.800 1.800 0 1 0 2.500 2.500 1.800 1.800 0 0 0 0-2"/>',
+  fisch:'<path class="fl" d="M2.500 12c4-7 11-7 14.500 0-3.500 7-10.500 7-14.500 0z"/><path d="M17 12l5-5v10zM7 11h.1"/>',
   stern:'<path class="fl" d="M12 3.500l2.700 5.500 6 .9-4.300 4.200 1 6-5.400-2.800-5.400 2.800 1-6-4.300-4.200 6-.9z"/>',
   lupe:'<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/>', leute:'<circle cx="9" cy="8" r="3.500"/><path d="M2 20c0-9 14-9 14 0M16 5a3.500 3.500 0 0 1 0 6.500M18 14c3 1 4 3 4 6"/>',
   topf:'<path d="M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2 10h20M9 6h6"/>', zutat:'<path d="M12 8c-4-3-9 0-8 6 1 5 4 7 8 6 4 1 7-1 8-6 1-6-4-9-8-6zM12 8c0-3 1-4 3-5"/>',
