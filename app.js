@@ -232,7 +232,7 @@ function rezeptSeite(id) {
   const r = rezepte().find(x => x.id === id);
   if (!r) return `<p class="leer">${bereit ? 'Dieses Rezept gibt es nicht mehr.' : 'Das Rezept wird geladen …'}</p>`;
   const n = zielPortionen(r), f = n / r.portionen, fertig = erledigt[id] || [];
-  return `<div class="zeile"><a class="link" href="#rezepte" style="display:inline-flex;align-items:center;gap:4px">${z('zurueck')}Rezepte</a><div class="oben-rechts">${stern(r)}${k('rezept-schicken', id, z('senden'), 'rund', 'aria-label="Rezept verschicken"')}${k('bearbeiten', id, z('stift'), 'rund', 'aria-label="Rezept bearbeiten"')}</div></div>
+  return `<div class="zeile"><a class="link" href="#rezepte" style="display:inline-flex;align-items:center;gap:4px">${z('zurueck')}Rezepte</a><div class="oben-rechts">${stern(r)}${k('rezept-schicken', id, z('senden'), 'rund', 'aria-label="Rezept verschicken"')}${k('kopieren', id, z('kopie'), 'rund', 'aria-label="Rezept kopieren" title="Rezept kopieren"')}${k('bearbeiten', id, z('stift'), 'rund', 'aria-label="Rezept bearbeiten"')}</div></div>
   <article class="rezept"><div class="oben-sp"><div class="gross">${bildVon(r)}<div class="aufbild"><label class="rund" title="Vorhandenes Bild auswählen">${z('galerie')}<input type="file" id="foto-wahl" accept="image/*" data-id="${esc(id)}" aria-label="Vorhandenes Bild auswählen"></label>${r.foto ? k('foto-weg', id, z('muell'), 'rund', 'aria-label="Foto entfernen"') : ''}<label class="rund" title="Foto machen">${z('kamera')}<input type="file" id="foto" accept="image/*" capture="environment" data-id="${esc(id)}" aria-label="Foto vom Gericht machen"></label></div></div><div class="kopfinfo"><h2>${esc(r.titel)}</h2>${meta(r)}
   ${r.geprueft ? `${status(r)}${r.fuer.length ? `<div class="meta">${koepfe(r)}${k('pruefen', id, 'Ändern', 'link', 'aria-label="Angaben ändern"')}</div>` : k('pruefen', id, 'Wer mag es?', 'link')}`
     : `${status(r)}${k('pruefen', id, z('ok') + 'Gekocht und geprüft', 'knopf')}`}${artKacheln(r)}
@@ -330,6 +330,18 @@ function bearbeitenGehen(id) {
   if (angefangen()) melden('Eure angefangene Änderung ist noch da.'); else bearbeitenStart(id);
   location.hash = 'bearbeiten';
 }
+// Die Kopie ist sofort gespeichert und öffnet sich zum Umbenennen. Das Original bleibt, wie es ist.
+function kopieren(id) {
+  const r = daten.rezepte[id]; if (!r) return;
+  if (angefangen()) return oeffnen('Noch nicht gespeichert', `<p>${esc(entwurfName())} ist angefangen, aber noch nicht gespeichert.</p>`, k('kopie-neu', id, 'Verwerfen und kopieren', 'knopf zwei') + k('entwurf-auf', '', 'Weiterschreiben', 'knopf'));
+  const {neu, favorit, ...rein} = klon(r), titel = kopieTitel(r.titel), neueId = freieRezeptId(titel);
+  if (!speichern('rezepte', neueId, {...rein, titel, geprueft:false, beispiel:false, fuer:[]})) return;
+  bearbeitenStart(neueId); location.hash = 'bearbeiten'; melden('Das ist die Kopie. Gebt ihr einen eigenen Namen.');
+  addEventListener('hashchange', () => $('#e-titel')?.select(), {once:true});
+}
+const kopieTitel = titel => { const t = titel.replace(/ \(\d+\)$/, ''); let n = 2; while (nameVergeben(`${t} (${n})`)) n++; return `${t} (${n})`; };
+const nameVergeben = (titel, id) => { const g = s => klein(s).replace(/\s+/g, ' '); return !!g(titel) && rezepte().some(x => x.id !== id && g(x.titel) === g(titel)); };
+const DOPPELT = 'Ein Rezept mit diesem Namen habt ihr schon.';
 function entwurfWeg() {
   const alt = [entwurf, urstand], war = angefangen(); entwurf = null; entwurfMerken();
   if (war) melden('Verworfen.', 'Rückgängig', () => { [entwurf, urstand] = alt; entwurfMerken(); location.hash = 'bearbeiten'; });
@@ -339,7 +351,7 @@ function bearbeitenSeite() {
   const e = entwurf;
   return `<div class="form"><div class="zeile"><h2>${e.id ? 'Rezept bearbeiten' : 'Neues Rezept'}</h2>${k('e-abbruch','','Abbrechen','link')}</div>
   ${e.id ? '' : `<label class="knopf zwei breit dateiwahl">${z('hochladen')}Rezept aus Datei holen<input type="file" id="rezept-datei" accept=".html,.htm,.json,text/html,application/json"></label>`}
-  ${langfeld('titel','Wie heißt das Gericht?',e.titel)}
+  <div>${langfeld('titel','Wie heißt das Gericht?',e.titel)}<p id="e-doppelt" class="doppelt" role="status">${nameVergeben(e.titel, e.id) ? DOPPELT : ''}</p></div>
   <div class="paar">${feld('zeit','Minuten',e.zeit,'inputmode="numeric"')}${feld('portionen','Für wie viele Personen?',e.portionen,'inputmode="numeric"')}</div>
   <div><span class="lab">Welche Geräte braucht ihr?</span><div class="kacheln drei">${Object.entries(GERAET).map(([id, g]) => k('e-geraet', id, svg48(g.bild) + g.name, 'kachel', gedrueckt(e.geraete.includes(id)))).join('')}</div></div>
   <div><h3>Zutaten</h3>${e.zutaten.map((x, i) => `<div class="zedit">${zeilenfeld('e-zn' + i, x.name, `data-f="zutaten.${i}.name" placeholder="Zutat" aria-label="Zutat"`)}${k('e-zut-weg', i, z('muell'), 'rund', 'aria-label="Zutat löschen"')}
@@ -359,6 +371,8 @@ function entwurfSichern() {
   const e = klon(entwurf), id = e.id || freieRezeptId(e.titel);
   e.titel = e.titel.trim();
   if (!e.titel) return melden('Das Rezept braucht noch einen Namen.');
+  // Wer schon zwei gleiche Namen hat, darf sie weiter bearbeiten
+  if (e.titel !== daten.rezepte[id]?.titel && nameVergeben(e.titel, e.id)) { $('#e-titel')?.focus(); return melden(DOPPELT + ' Bitte einen anderen wählen.'); }
   e.zeit = Math.round(zahlLesen(e.zeit)); e.portionen = Math.round(zahlLesen(e.portionen));
   if (!e.zeit || !e.portionen) return melden('Bitte Minuten und Personen als Zahl eintragen.');
   e.zutaten = e.zutaten.filter(x => x.name.trim()).map(({frei, ...x}) => ({...x, name:x.name.trim(), einheit:einheitRein(x.einheit), menge:zahlLesen(x.menge)}));
@@ -934,7 +948,8 @@ blatt.addEventListener('close', () => document.body.append(MELDUNG));
 
 /* ---------- Zeichnen ---------- */
 const ort = () => decodeURIComponent(location.hash.slice(1)) || 'rezepte';
-let letzter = '';
+// listeHoehe: Stelle in der Rezeptliste, damit man nach einem Rezept dort weiterschaut. Der Browser soll nicht selbst scrollen.
+let letzter = '', listeHoehe = 0; history.scrollRestoration = 'manual';
 const einkaufsort = () => ort() === 'einkauf';
 const OBEN = {rezepte:rezepteOben, einkauf:einkaufOben, plan:planOben};
 const SEITEN = {rezepte:rezepteListe, einkauf:einkaufListe, plan:planSeite, mehr:mehrSeite, bearbeiten:bearbeitenSeite};
@@ -949,13 +964,14 @@ const tab = (h, i, t, mehr = '') => `<a href="#${h}" ${o === h || h === 'rezepte
   const fach = $('#zutatchips')?.scrollTop;
   const warn = hinweis && bereit || hinweis && Object.keys(daten.rezepte).length ? `<p class="notiz" style="margin-bottom:16px">${esc(hinweis)}</p>` : '';
   const fest = SEITEN[o] === rezepteListe || !SEITEN[o] && !o.startsWith('rezept-'); document.body.classList.toggle('fest', fest);
+  if (letzter === 'rezepte' && o !== letzter) listeHoehe = scrollY;
   const hoehe = scrollY, box = $('#inhalt'), felder = form || o === 'mehr'; if (felder) box.style.minHeight = box.offsetHeight + 'px';
   $('#oben').innerHTML = (fest ? rezepteOben : OBEN[o])?.() || '';
   $('#inhalt').innerHTML = warn + (o.startsWith('rezept-') ? rezeptSeite(o.slice(7)) : (SEITEN[o] || rezepteListe)());
   if (fach && $('#zutatchips')) $('#zutatchips').scrollTop = fach;
   if (felder) { alleWachsen(); box.style.minHeight = ''; if (letzter === o) scrollTo(0, hoehe); }
   wachHalten();
-  if (letzter !== o) { scrollTo(0, 0); letzter = o; }
+  if (letzter !== o) { scrollTo(0, o === 'rezepte' ? listeHoehe : 0); letzter = o; }
   else if (sel && !innen) { const e = $(sel); e?.focus({preventScroll:true}); if (pos != null && e?.setSelectionRange) try { e.setSelectionRange(pos, pos); } catch {} }
 }
 const nurListe = () => { $('#inhalt').innerHTML = einkaufsort() ? einkaufListe() : rezepteListe(); };
@@ -977,7 +993,8 @@ const tun = {
   weniger:id => portionen[id] = Math.max(1, zielPortionen(rezepte().find(r => r.id === id)) - 1),
   schritt:i => { const id = ort().slice(7); erledigt[id] = umschalten(erledigt[id] || [], +i); },
   korb:v => ui.korb = v, laden:v => ui.laden = v, eilig:() => ui.eilig = !ui.eilig,
-  neu:() => { bearbeitenGehen(''); return 1; }, bearbeiten:id => { bearbeitenGehen(id); return 1; },
+  neu:() => { bearbeitenGehen(''); return 1; }, bearbeiten:id => { bearbeitenGehen(id); return 1; }, kopieren:id => { kopieren(id); return 1; },
+  'kopie-neu':id => { entwurf = null; blatt.close(); kopieren(id); return 1; },
   'entwurf-auf':() => { location.hash = 'bearbeiten'; return 1; },
   'entwurf-neu':id => { entwurf = null; bearbeitenGehen(id); return 1; },
   'entwurf-weg':() => { entwurfWeg(); },
@@ -1102,6 +1119,7 @@ document.addEventListener('input', e => {
     const p = t.dataset.f.split('.'), z = p.slice(0, -1).reduce((o, x) => o[x], entwurf);
     if (p[2] === 'einheit' && t.tagName === 'SELECT' && t.value === '*') { Object.assign(z, {einheit:'', frei:true}); zeichnen(); $('#' + t.id).focus(); return; }
     z[p.at(-1)] = t.type === 'checkbox' ? t.checked : t.value;
+    if (t.id === 'e-titel') $('#e-doppelt').textContent = nameVergeben(t.value, entwurf.id) ? DOPPELT : '';
   }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.classList?.contains('eine')) e.preventDefault(); });

@@ -8,7 +8,7 @@
 
   const EINTRAGEN = ['plus', 'Wie trage ich ein Rezept ein?', [
     [taste('plus', '', 'kupfer'), 'Bei den Rezepten oben auf das Plus tippen.'],
-    [reihe(geraet('herd'), geraet('backofen'), geraet('mixer')), 'Name, Minuten und Personen eintragen. Dann antippen, welche Geräte ihr braucht.'],
+    [reihe(geraet('herd'), geraet('backofen'), geraet('mixer')), 'Name, Minuten und Personen eintragen. Jeden Namen gibt es nur einmal. Dann antippen, welche Geräte ihr braucht.'],
     [reihe(sache('Mehl', 'vorrat'), feld('250'), feld('g')), 'Jede Zutat bekommt Menge, Einheit und Rubrik. Die Rubrik sortiert sie später beim Einkaufen.'],
     [reihe('<span class="izahl">1</span>', '<span class="izahl">2</span>', '<span class="izahl">3</span>'), 'Jeden Handgriff als eigenen Schritt schreiben. Mit dem Pfeil rückt ein Schritt nach oben.'],
     [taste('ok', 'Speichern'), 'Ganz unten speichern. Ein Foto macht ihr danach auf der Rezeptseite.']],
@@ -78,8 +78,9 @@
         [rund('kamera'), 'Neues Foto machen.'],
         [rund('galerie'), 'Oder ein Bild nehmen, das schon auf dem Handy ist.'],
         [hell('ok', 'Übernehmen'), 'Rahmen zurechtschieben und übernehmen.']], 'Ohne eigenes Foto seht ihr immer den Topf.'],
-      ['stift', 'Ändern oder verschicken?', [
+      ['stift', 'Ändern, kopieren oder verschicken?', [
         [rund('stift'), 'Der Stift öffnet das Rezept zum Ändern oder Löschen.'],
+        [rund('kopie'), 'Die zwei Blätter machen eine Kopie. Sie öffnet sich gleich, damit ihr sie umbenennen könnt. Das Original bleibt.'],
         [rund('senden'), 'Der Flieger verschickt es: als Nachricht zum Lesen oder als Datei für ein anderes Kochbuch.'],
         [reihe(rund('stern', 'gold'), zart('vegetarisch'), zart('fleisch')), 'Favorit und die Art könnt ihr auch hier antippen.']], '']]],
     bearbeiten:['Rezept schreiben', 0, [

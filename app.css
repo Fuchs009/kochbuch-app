@@ -296,3 +296,4 @@ nav{border-top-width:1px;padding:4px 16px calc(4px + env(safe-area-inset-bottom,
 .artwahl{align-self:stretch}.artwahl .kachel{font-size:13px;padding:9px 2px;min-height:78px}.artwahl .kachel svg{width:28px;height:28px}.artwahl [aria-pressed=true] .art{background:#fff;border-radius:50%;padding:3px}.artwahl [aria-pressed=true] .art svg{width:22px;height:22px}
 .stande .art svg{width:20px;height:20px}@media(max-width:380px){.stande .chip .art svg{display:block;width:17px;height:17px}}
 @media(max-width:340px){.kopf h1{font-size:20px;white-space:nowrap}}
+.doppelt{margin-top:6px;color:var(--schlecht);font-size:15px;font-weight:600}.doppelt:empty{display:none}
