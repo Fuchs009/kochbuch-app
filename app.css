@@ -144,8 +144,6 @@ dialog::backdrop{background:#1a0d0dab}
 .zedit .reihe{grid-column:1/-1;display:grid;grid-template-columns:78px 92px 1fr;gap:8px}
 .zedit .haken{grid-column:1/-1;font-size:16px}
 .zedit .chips{grid-column:1/-1}.zedit .chip{font-size:15px;padding:3px 11px}
-.bilder{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.bilder button{border-radius:12px;overflow:hidden;border:4px solid transparent}.bilder svg{width:100%;height:auto}.bilder [aria-pressed=true]{border-color:var(--rot)}
 #meldung{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(86px + var(--timer,0px) + env(safe-area-inset-bottom,0px));width:min(500px,calc(100vw - 24px));pointer-events:none}
 #meldung div{pointer-events:auto;background:var(--an);color:var(--anink);border-radius:16px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;min-height:54px}
 #meldung button{min-height:44px;padding-inline:14px;border-radius:12px;background:var(--rotfl);color:#fff;font-weight:700;flex:none}
@@ -266,3 +264,4 @@ nav{border-top-width:1px;padding:4px 16px calc(4px + env(safe-area-inset-bottom,
 /* Textfelder wachsen mit dem Text mit, die Höhe setzt wachsen() */
 .form textarea{resize:none;overflow:hidden;display:block}.form .eine{min-height:46px}
 .einbau .rund{flex:none;margin:0 -8px 0 -4px}.gast{width:100%;height:auto;aspect-ratio:8/5;border-radius:12px;overflow:hidden}.gast>*{width:100%;height:100%;object-fit:cover;display:block}
+.wahl.rezepte label{grid-template-columns:26px 1fr auto}.wahl.rezepte label>span:last-child{font-weight:500;color:var(--leise);font-size:15px}

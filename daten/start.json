@@ -2,7 +2,6 @@
  "rezepte": {
   "pfannkuchen": {
    "titel": "Pfannkuchen",
-   "bild": "pfannkuchen",
    "zeit": 30,
    "geraete": [
     "herd"
@@ -76,7 +75,6 @@
   },
   "lachs-reis": {
    "titel": "Lachs mit Reis und Zitronen-Dill-Soße",
-   "bild": "lachs",
    "zeit": 45,
    "geraete": [
     "thermomix"
@@ -175,7 +173,6 @@
   },
   "nudeln-tomatensosse": {
    "titel": "Nudeln mit Tomatensoße",
-   "bild": "nudeln",
    "zeit": 25,
    "geraete": [
     "herd"
@@ -277,7 +274,6 @@
   },
   "kartoffelbrei-fischstaebchen": {
    "titel": "Kartoffelbrei mit Fischstäbchen und Kräutersoße",
-   "bild": "fischstaebchen",
    "zeit": 40,
    "geraete": [
     "herd",
@@ -371,7 +367,6 @@
   },
   "haehnchen-pommes": {
    "titel": "Hähnchenschenkel mit Pommes",
-   "bild": "haehnchen",
    "zeit": 50,
    "geraete": [
     "airfryer"
