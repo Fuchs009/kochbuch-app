@@ -55,7 +55,7 @@
       ['lupe', 'Wie finde ich das richtige Gericht?', [
         [feld(z('lupe') + 'Nudeln'), 'Oben einen Namen oder eine Zutat eintippen. Mehrere Wörter gehen auch, zum Beispiel „Nudeln Tomate“.'],
         [reihe(gesicht(0), gesicht(3)), '<b>Wer?</b> Nur was alle Ausgewählten mögen.'],
-        [reihe(geraet('herd'), geraet('grill')), '<b>Geräte:</b> Was ihr mit genau diesen Geräten kochen könnt. Darunter steht, wofür ihr noch andere braucht.'],
+        [reihe(geraet('herd'), geraet('grill')), '<b>Geräte:</b> Nur Rezepte, bei denen das Gerät hinterlegt ist. Bei mehreren müssen alle dabei sein.'],
         [reihe(sache('Kartoffeln', 'gemuese'), sache('Milch', 'kuehl')), '<b>Zutaten:</b> Nur Rezepte, in denen alle gewählten Zutaten vorkommen.'],
         [reihe(zart('vegetarisch'), zart('fisch')), '<b>Art:</b> Alles, was mindestens eins der gewählten Zeichen hat.'],
         [reihe(chip('Geprüft', 1), chip('Favoriten', 1)), 'Auch das lässt sich dazu antippen.']],
@@ -81,7 +81,7 @@
         [hell('ok', 'Übernehmen'), 'Rahmen zurechtschieben und übernehmen.']], 'Ohne eigenes Foto seht ihr immer den Topf.'],
       ['stift', 'Ändern, kopieren oder verschicken?', [
         [rund('stift'), 'Der Stift öffnet das Rezept zum Ändern oder Löschen.'],
-        [rund('kopie'), 'Die zwei Blätter machen eine Kopie. Sie öffnet sich gleich, damit ihr sie umbenennen könnt. Das Original bleibt.'],
+        [rund('kopie'), 'Die zwei Blätter machen eine Kopie. Sie öffnet sich gleich, damit ihr sie umbenennen könnt. Das Original bleibt. „Abbrechen“ verwirft die Kopie.'],
         [rund('senden'), 'Der Flieger verschickt es: als Nachricht zum Lesen oder als Datei für ein anderes Kochbuch.'],
         [reihe(rund('stern', 'gold'), zart('vegetarisch'), zart('fleisch')), 'Favorit und die Art könnt ihr auch hier antippen.']], '']]],
     bearbeiten:['Rezept schreiben', 0, [
@@ -108,7 +108,7 @@
         [reihe(feld('Mo'), pfeil, feld('Mi')), 'Anderen Tag, andere Personen oder Portionen wählen. Oder entfernen. War es das letzte Gericht der Woche, gehen seine Zutaten auch aus dem Wagen.']], 'Ein Tipp auf das Gericht selbst öffnet das Rezept mit den passenden Mengen.'],
       ['wagen', 'Wie wird daraus die Einkaufsliste?', [
         [taste('wagen', 'Liste füllen'), 'Ganz unten auf „Einkaufsliste füllen“ tippen.'],
-        [reihe(sache('Kartoffeln', 'gemuese'), rund('plus'), sache('Kartoffeln', 'gemuese')), 'Gleiche Zutaten aus allen Gerichten sind zusammengezählt.'],
+        [reihe(sache('Kartoffeln', 'gemuese'), rund('plus'), sache('Kartoffeln', 'gemuese')), 'Gleiche Zutaten aus allen Gerichten sind zusammengezählt. Was ihr dafür schon gekauft habt, ist nicht mehr angehakt.'],
         [reihe('<span class="ihaken">' + z('ok') + '</span>', sache('Milch', 'kuehl')), 'Anhaken, was fehlt, und in den Wagen legen. Was vom letzten Mal schon drinliegt, ist angehakt.']],
         'Es zählen nur heute und die kommenden Tage der angezeigten Woche. Plan geändert? Einfach noch einmal antippen.'],
       ['kalender', 'Wie komme ich in eine andere Woche?', [

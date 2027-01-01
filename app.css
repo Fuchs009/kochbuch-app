@@ -301,3 +301,5 @@ nav{border-top-width:1px;padding:4px 16px calc(4px + env(safe-area-inset-bottom,
 .wahl.umzug label{grid-template-columns:auto 1fr}
 /* Karten außerhalb des Bildschirms zeichnet der Browser erst beim Hinschauen */
 .kartebox{content-visibility:auto;contain-intrinsic-height:auto 340px}@media(max-width:520px){.kartebox{contain-intrinsic-height:auto 136px}}
+/* Lange Wörter brechen um, viele Timer verdecken nicht den ganzen Bildschirm */
+h1,h2,h3,.rezept li,.rezept p,.gangname{overflow-wrap:anywhere}.kopfinfo h2{hyphens:auto;max-width:100%}#timer{max-height:36dvh;overflow-y:auto}.wahl small{display:block;color:var(--leise);font-weight:500;font-size:14px}.wahl svg~span{overflow-wrap:anywhere}.wahl svg~span:last-child{max-width:36vw;text-align:right}
