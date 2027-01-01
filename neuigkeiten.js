@@ -2,6 +2,17 @@
    Nach dem Gleichheitszeichen steht reines JSON bis zur Zeile mit "];", weil die alte Version diese Datei vor dem Update liest.
    Aufbau: [Version, Datum, [[Art (neu, anders, behoben), Symbol, Titel, Text], ...]] */
 window.FUCHS_NEUIGKEITEN=[
+["1.3.0","01.01.2027",[
+ ["neu", "💡", "Bildschirm bleibt an", "Ist ein Rezept offen, geht der Bildschirm beim Kochen nicht mehr aus. Liegt das Handy 45 Minuten unberührt, darf er wieder ausgehen."],
+ ["neu", "✏️", "Angefangenes bleibt erhalten", "Geht die App beim Schreiben eines Rezepts zu, ist nichts verloren. Über den Rezepten geht es mit „Weiter“ weiter."],
+ ["neu", "📤", "Ein Rezept verschicken", "Oben im Rezept auf den Papierflieger tippen: als Nachricht zum Lesen oder als Datei. Die Datei holt ihr über das Plus mit „Rezept aus Datei holen“ ins Kochbuch."],
+ ["neu", "🔎", "Suche im Wochenplan", "Beim Eintragen eines Essens findet ihr Rezepte jetzt über ein Suchfeld."],
+ ["neu", "💾", "Erinnerung ans Sichern", "Ist die letzte Datensicherung über einen Monat her, erinnert euch das Kochbuch daran."],
+ ["neu", "⭐", "Favoriten zuerst", "Eure Favoriten stehen bei den Rezepten ganz oben. Danach kommen alle anderen nach dem ABC, auch im Wochenplan."],
+ ["neu", "📝", "Felder wachsen mit", "Beim Bearbeiten eines Rezepts seht ihr immer den ganzen Text, ohne das Feld von Hand größer zu ziehen."],
+ ["behoben", "⏱️", "Timer bei halben Stunden", "Steht im Rezept 1,5 Stunden, startet der Timer jetzt auch mit 1½ Stunden."],
+ ["behoben", "🧹", "Kleinigkeiten aufgeräumt", "Der Wochenplan zeigt nach Mitternacht den richtigen Tag. Sachen aus einem gelöschten Laden gehen beim Einkaufen nicht mehr unter."]
+]],
 ["1.2.0","01.01.2027",[
  ["neu", "🍽️", "Wochenplan: Für wen?", "Zu jedem Essen wählt ihr aus, für wen es ist: für alle oder nur für einzelne. So kann jeder am selben Tag sein eigenes Gericht haben. Schon eingetragenes Essen ändert ihr über den Stift."]
 ]],

@@ -72,8 +72,7 @@
     "Den restlichen Teig genauso backen. Mit [Apfelmus] servieren."
    ],
    "beispiel": true,
-   "quelle": "",
-   "reihe": 0
+   "quelle": ""
   },
   "lachs-reis": {
    "titel": "Lachs mit Reis und Zitronen-Dill-Soße",
@@ -172,8 +171,7 @@
     "[Dill] fein hacken und mit dem restlichen Zitronensaft 5 Sekunden / Stufe 3 unterrühren. Alles zusammen anrichten."
    ],
    "beispiel": true,
-   "quelle": "",
-   "reihe": 1
+   "quelle": ""
   },
   "nudeln-tomatensosse": {
    "titel": "Nudeln mit Tomatensoße",
@@ -275,8 +273,7 @@
     "Die Soße mit [Salz] und [Pfeffer] abschmecken, über die Nudeln geben und [Parmesan] darüber reiben."
    ],
    "beispiel": true,
-   "quelle": "",
-   "reihe": 2
+   "quelle": ""
   },
   "kartoffelbrei-fischstaebchen": {
    "titel": "Kartoffelbrei mit Fischstäbchen und Kräutersoße",
@@ -370,8 +367,7 @@
     "Kartoffelbrei, Fischstäbchen und Soße zusammen anrichten."
    ],
    "beispiel": true,
-   "quelle": "",
-   "reihe": 3
+   "quelle": ""
   },
   "haehnchen-pommes": {
    "titel": "Hähnchenschenkel mit Pommes",
@@ -441,8 +437,7 @@
     "Das Hähnchen für die letzten 2 Minuten wieder dazulegen. Mit [Ketchup] servieren."
    ],
    "beispiel": true,
-   "quelle": "",
-   "reihe": 4
+   "quelle": ""
   }
  },
  "waren": {

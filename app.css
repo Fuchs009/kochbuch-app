@@ -263,3 +263,6 @@ nav{border-top-width:1px;padding:4px 16px calc(4px + env(safe-area-inset-bottom,
 .zedit .reihe{grid-template-columns:62px 1.25fr 1fr;gap:7px}.zedit .reihe :is(input,select){font-size:15px;padding-inline:6px}
 @media(max-width:380px){.pille{font-size:13px;gap:3px;padding-inline:2px}.pille svg{width:16px;height:16px}.stande .chip{font-size:13px}}
 @media(max-width:340px){.pille:not(.aktiv) svg{display:none}}
+/* Textfelder wachsen mit dem Text mit, die Höhe setzt wachsen() */
+.form textarea{resize:none;overflow:hidden;display:block}.form .eine{min-height:46px}
+.einbau .rund{flex:none;margin:0 -8px 0 -4px}.gast{width:100%;height:auto;aspect-ratio:8/5;border-radius:12px;overflow:hidden}.gast>*{width:100%;height:100%;object-fit:cover;display:block}
