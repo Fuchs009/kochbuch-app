@@ -4,7 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const klon = o => JSON.parse(JSON.stringify(o));
 const klein = s => String(s).trim().toLocaleLowerCase('de');
 const kennung = s => klein(s).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'x' + Date.now();
-const RUBRIKEN = [['obst','Obst'],['gemuese','Gemüse & Kräuter'],['fleisch','Fleisch & Fisch'],['back','Brot & Brötchen'],['kuehl','Milch, Eier & Käse'],['vorrat','Nudeln, Reis & Vorrat'],['gewuerz','Gewürze'],['tk','Tiefkühl'],['trinken','Getränke'],['haushalt','Haushalt'],['sonst','Sonstiges']];
+const RUBRIKEN = [['obst','Obst'],['gemuese','Gemüse & Kräuter'],['fleisch','Fleisch & Fisch'],['back','Brot & Brötchen'],['kuehl','Milch, Eier & Käse'],['vorrat','Nudeln, Reis & Vorrat'],['suess','Süßes'],['gewuerz','Gewürze'],['tk','Tiefkühl'],['trinken','Getränke'],['haushalt','Haushalt'],['sonst','Verschiedenes']];
 const ZEITEN = [[15,'15'],[30,'30'],[45,'45'],[60,'60'],[999,'Über 60']];
 const STANDARD = {personen:[{id:'papa',name:'Papa'},{id:'mama',name:'Mama'},{id:'tochter',name:'Tochter'},{id:'sohn',name:'Sohn'}], laeden:['Aldi','Marktkauf','NP','Lidl','Baugeschäft']};
 
@@ -86,7 +86,7 @@ function speichern(c, id, wert, teil) {
 const haus = () => ({...STANDARD, ...daten.einstellungen.haushalt});
 
 /* ---------- Zustand der Ansicht ---------- */
-const ui = {wer:[], geraete:[], zeit:0, zutaten:[], favorit:false, stand:'', suche:'', fach:'', korb:'wagen', laden:'', eilig:false, auf:[], warensuche:'', ...lokalLesen(UIKEY)};
+const ui = {wer:[], geraete:[], zeit:0, zutaten:[], favorit:false, vegetarisch:false, stand:'', suche:'', fach:'', korb:'wagen', laden:'', eilig:false, auf:[], warensuche:'', ...lokalLesen(UIKEY)};
 let portionen = {}, erledigt = {}, zutatSuche = '';
 // Ein angefangenes Rezept liegt auch auf dem Gerät. urstand = Stand beim Öffnen, daran sieht man, ob etwas geändert wurde.
 const EKEY = 'kochbuch.entwurf' + ENDE;
@@ -154,20 +154,23 @@ const passt = (r, ohne) => {
   const s = klein(ui.suche);
   return sucht(r, s)
     && (!ui.wer.length || (r.geprueft && ui.wer.every(p => r.fuer.includes(p))))
-    && (!ui.favorit || r.favorit) && (!ui.stand || (ui.stand === 'ja') === !!r.geprueft)
+    && (!ui.favorit || r.favorit) && (!ui.vegetarisch || r.vegetarisch) && (!ui.stand || (ui.stand === 'ja') === !!r.geprueft)
     && (ohne === 'geraete' || !ui.geraete.length || r.geraete.every(g => ui.geraete.includes(g)))
     && (!ui.zeit || (ui.zeit === 999 ? r.zeit > 60 : r.zeit <= ui.zeit))
     && ui.zutaten.every(n => r.zutaten.some(x => klein(x.name) === n));
 };
 const status = r => r.geprueft ? `<span class="status ja">${z('ok')}Geprüft</span>` : `<span class="status nein">${z('uhr')}Nicht geprüft</span>`;
 const stern = r => k('favorit', r.id, z('stern'), 'rund stern', `${gedrueckt(r.favorit)} aria-label="${esc(r.titel)} ist ein Favorit"`);
+const blattzeichen = r => k('vegetarisch', r.id, z('blatt'), 'rund blatt', `${gedrueckt(r.vegetarisch)} aria-label="${esc(r.titel)} ist vegetarisch"`);
+// Untereinander auf jeder Karte: geprüft, Favorit, vegetarisch. Antippen ändert es.
+const zeichen = r => `<div class="zeichen">${k('pruefen', r.id, `<i class="${r.geprueft ? 'ja' : 'nein'}">${z(r.geprueft ? 'ok' : 'uhr')}</i>`, 'rund', `aria-label="${esc(r.titel)}: ${r.geprueft ? 'Geprüft' : 'Nicht geprüft'}"`)}${stern(r)}${blattzeichen(r)}</div>`;
 const meta = r => `<div class="meta"><span>${z('uhr')}${r.geprueft ? '' : 'ca. '}${esc(r.zeit)} Min.</span>${r.geraete.filter(g => GERAET[g]).map(g => `<span>${svg48(GERAET[g].bild)}${GERAET[g].name}</span>`).join('')}</div>`;
 const koepfe = r => r.geprueft && r.fuer.length ? `<div class="koepfe" role="img" aria-label="Mögen: ${esc(liste(r.fuer.map(personName)))}">${r.fuer.map(kopf).join('')}</div>` : '';
 const FOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const fotoAdresse = f => FOTO.test(f || '') ? f : /^[\w-]{10,64}$/.test(f || '') ? '/_blob/' + f : '';
 const bildVon = r => fotoAdresse(r.foto) ? `<img class="foto" src="${fotoAdresse(r.foto)}" alt="" loading="lazy">` : gericht();
 const kurz = r => `<div class="meta"><span>${z('uhr')}${esc(r.zeit)} Min.</span><span role="img" aria-label="${esc(r.geraete.map(g => GERAET[g]?.name).join(', '))}">${r.geraete.filter(g => GERAET[g]).map(g => svg48(GERAET[g].bild)).join('')}</span></div>`;
-const karte = r => `<div class="kartebox"><a class="karte" href="#rezept-${esc(r.id)}"><div class="bild">${bildVon(r)}</div><div class="text"><h3>${esc(r.titel)}</h3>${kurz(r)}<div class="stand">${status(r)}${koepfe(r)}</div></div></a>${stern(r)}</div>`;
+const karte = r => `<div class="kartebox"><a class="karte" href="#rezept-${esc(r.id)}"><div class="bild">${bildVon(r)}</div><div class="text"><h3>${esc(r.titel)}</h3>${kurz(r)}${koepfe(r)}</div></a>${zeichen(r)}</div>`;
 
 function zutatenListe() {
   const m = new Map();
@@ -191,13 +194,13 @@ function rezepteOben() {
     ['zeit','uhr','Zeit',ui.zeit ? (ui.zeit === 999 ? 'über 60' : 'bis ' + ui.zeit) : ''], ['zutaten','zutat','Zutaten',n ? n + (n > 1 ? ' Zutaten' : ' Zutat') : '']];
   return `<div class="suche"><input id="suche" type="search" placeholder="Rezept oder Zutat" aria-label="Rezept oder Zutat suchen" value="${esc(ui.suche)}">${k('neu','',z('plus'),'knopf','aria-label="Neues Rezept"')}</div>
   <div class="filter"><div class="pillen">${p.map(([id, i, t, an]) => k('fach', id, an ? `<span>${esc(an)}</span>` : z(i) + `<span>${t}</span>`, 'pille' + (an ? ' aktiv' : ''), `aria-expanded="${ui.fach === id}" aria-label="${esc(t + (an ? ' ' + an : ''))}"`)).join('')}</div>
-  <div class="stande">${k('f-favorit', '', z('stern') + 'Favoriten', 'chip', gedrueckt(ui.favorit))}${k('f-stand', 'ja', 'Geprüft', 'chip', gedrueckt(ui.stand === 'ja'))}${k('f-stand', 'nein', 'Nicht geprüft', 'chip', gedrueckt(ui.stand === 'nein'))}</div></div>${ui.fach ? `<div class="fach">${filterFach()}</div>` : ''}`;
+  <div class="stande">${k('f-stand', 'ja', 'Geprüft', 'chip', gedrueckt(ui.stand === 'ja'))}${k('f-stand', 'nein', 'Nicht geprüft', 'chip', gedrueckt(ui.stand === 'nein'))}${k('f-favorit', '', z('stern') + 'Favoriten', 'chip', gedrueckt(ui.favorit))}${k('f-vegetarisch', '', z('blatt') + 'Vegetarisch', 'chip', gedrueckt(ui.vegetarisch))}</div></div>${ui.fach ? `<div class="fach">${filterFach()}</div>` : ''}`;
 }
 function rezepteListe() {
   const alle = rezepte();
   if (!alle.length) return bereit ? `<div class="leer"><h2>Noch keine Rezepte</h2><p>Tippt oben auf das Plus und tragt euer erstes Rezept ein.</p></div>` : `<p class="leer">${esc(hinweis || 'Die Rezepte werden geladen …')}</p>`;
   const passend = alle.filter(r => passt(r)), da = passend.filter(r => !r.neu), neue = passend.filter(r => r.neu), fast = ui.geraete.length ? alle.filter(r => !passt(r) && passt(r, 'geraete')) : [];
-  const filter = ui.wer.length || ui.geraete.length || ui.zeit || ui.zutaten.length || ui.favorit || ui.stand || ui.suche;
+  const filter = ui.wer.length || ui.geraete.length || ui.zeit || ui.zutaten.length || ui.favorit || ui.vegetarisch || ui.stand || ui.suche;
   const offen = ui.wer.length && !ui.stand ? alle.filter(r => !r.geprueft).length : 0;
   return `${hinweisVorn()}<div class="zeile"><h2>${filter ? (passend.length === 1 ? '1 Rezept passt' : passend.length + ' Rezepte passen') : 'Alle Rezepte'}</h2>${filter ? k('f-weg','','Filter löschen','link') : ''}</div>
   ${offen ? `<p class="hinweis">${offen} noch nicht ${offen === 1 ? 'geprüftes Rezept' : 'geprüfte Rezepte'} ausgeblendet.</p>` : ''}
@@ -222,7 +225,7 @@ function rezeptSeite(id) {
   const r = rezepte().find(x => x.id === id);
   if (!r) return `<p class="leer">${bereit ? 'Dieses Rezept gibt es nicht mehr.' : 'Das Rezept wird geladen …'}</p>`;
   const n = zielPortionen(r), f = n / r.portionen, fertig = erledigt[id] || [];
-  return `<div class="zeile"><a class="link" href="#rezepte" style="display:inline-flex;align-items:center;gap:4px">${z('zurueck')}Rezepte</a><div class="oben-rechts">${stern(r)}${k('rezept-schicken', id, z('senden'), 'rund', 'aria-label="Rezept verschicken"')}${k('bearbeiten', id, z('stift'), 'rund', 'aria-label="Rezept bearbeiten"')}</div></div>
+  return `<div class="zeile"><a class="link" href="#rezepte" style="display:inline-flex;align-items:center;gap:4px">${z('zurueck')}Rezepte</a><div class="oben-rechts">${stern(r)}${blattzeichen(r)}${k('rezept-schicken', id, z('senden'), 'rund', 'aria-label="Rezept verschicken"')}${k('bearbeiten', id, z('stift'), 'rund', 'aria-label="Rezept bearbeiten"')}</div></div>
   <article class="rezept"><div class="oben-sp"><div class="gross">${bildVon(r)}<div class="aufbild"><label class="rund" title="Vorhandenes Bild auswählen">${z('galerie')}<input type="file" id="foto-wahl" accept="image/*" data-id="${esc(id)}" aria-label="Vorhandenes Bild auswählen"></label>${r.foto ? k('foto-weg', id, z('muell'), 'rund', 'aria-label="Foto entfernen"') : ''}<label class="rund" title="Foto machen">${z('kamera')}<input type="file" id="foto" accept="image/*" capture="environment" data-id="${esc(id)}" aria-label="Foto vom Gericht machen"></label></div></div><div class="kopfinfo"><h2>${esc(r.titel)}</h2>${meta(r)}
   ${r.geprueft ? `${status(r)}${r.fuer.length ? `<div class="meta">${koepfe(r)}${k('pruefen', id, 'Ändern', 'link', 'aria-label="Angaben ändern"')}</div>` : k('pruefen', id, 'Wer mag es?', 'link')}`
     : `${status(r)}${k('pruefen', id, z('ok') + 'Gekocht und geprüft', 'knopf')}`}
@@ -281,10 +284,10 @@ function einkaufListe() {
 }
 function regal(alle) {
   const s = klein(ui.warensuche), da = alle.filter(w => klein(w.name).includes(s));
-  const g = RUBRIKEN.map(([id, name]) => [id, name, da.filter(w => (RUBRIKEN.some(r => r[0] === w.kat) ? w.kat : 'sonst') === id)]).filter(x => x[2].length);
+  const g = RUBRIKEN.map(([id, name]) => [id, name, da.filter(w => (RUBRIKEN.some(r => r[0] === w.kat) ? w.kat : 'sonst') === id)]).filter(x => x[2].length || !s && !ui.aendern && bereit);
   return `<div class="zeile"><h2>${ui.aendern ? 'Was wollt ihr ändern?' : 'Was braucht ihr?'}</h2>${k('aendern','',ui.aendern ? 'Fertig' : 'Ändern','link')}</div>${ui.aendern ? '<p class="hinweis">Sache antippen und eintragen, wie viel ihr normalerweise kauft.</p>' : ''}
   ${g.map(([id, name, l]) => { const n = l.filter(w => w.imWagen).length; return `<details data-rubrik="${id}" ${s || ui.auf.includes(id) ? 'open' : ''}><summary>${svg48(WARE[KATBILD[id]])}<span>${name}</span>${n ? `<span class="zahl">${n}</span>` : ''}<span class="pfeil">${z('runter')}</span></summary>
-  <div class="kacheln">${l.map(w => `<div class="warebox">${k(ui.aendern ? 'ware' : 'rein', w.id, `${wareSicht(w)}<span>${esc(w.name)}${(m => m ? `<small>${esc(m)}</small>` : '')(w.imWagen && !ui.aendern ? [stueck(w) ? stueck(w) + '×' : '', w.notiz].filter(Boolean).join(' ') : uebliche(w))}</span>${ui.aendern ? `<span class="hak">${z('stift')}</span>` : w.imWagen ? `<span class="hak">${z('ok')}</span>` : ''}`, 'kachel ware', ui.aendern ? '' : gedrueckt(w.imWagen))}${w.imWagen && !ui.aendern ? k('dringend', w.id, z('eile'), 'rund blitz', `${gedrueckt(w.dringend)} aria-label="${esc(w.name)} ist eilig"`) : ''}</div>`).join('')}</div></details>`; }).join('')}
+  ${l.length ? '' : `<p class="leererubrik"><span class="hinweis">Hier ist noch nichts.</span>${k('ware-neu-in', id, z('plus') + 'Neu', 'knopf zwei')}</p>`}<div class="kacheln">${l.map(w => `<div class="warebox">${k(ui.aendern ? 'ware' : 'rein', w.id, `${wareSicht(w)}<span>${esc(w.name)}${(m => m ? `<small>${esc(m)}</small>` : '')(w.imWagen && !ui.aendern ? [stueck(w) ? stueck(w) + '×' : '', w.notiz].filter(Boolean).join(' ') : uebliche(w))}</span>${ui.aendern ? `<span class="hak">${z('stift')}</span>` : w.imWagen ? `<span class="hak">${z('ok')}</span>` : ''}`, 'kachel ware', ui.aendern ? '' : gedrueckt(w.imWagen))}${w.imWagen && !ui.aendern ? k('dringend', w.id, z('eile'), 'rund blitz', `${gedrueckt(w.dringend)} aria-label="${esc(w.name)} ist eilig"`) : ''}</div>`).join('')}</div></details>`; }).join('')}
   ${s && !da.some(w => klein(w.name) === s) ? `<p class="leer">${k('ware-neu', ui.warensuche.trim(), z('plus') + `„${esc(ui.warensuche.trim())}“ neu anlegen`, 'knopf')}</p>` : ''}`;
 }
 
@@ -300,7 +303,7 @@ function einheitFeld(x, i) {
 }
 const leererEntwurf = () => ({id:null, titel:'', zeit:'30', portionen:'4', geraete:[], quelle:'', notiz:'', zutaten:[{name:'',menge:'',einheit:'g',kat:'sonst'}], schritte:['']});
 function bearbeitenStart(id) {
-  const {foto, fuer, geprueft, favorit, bild, ...r} = daten.rezepte[id] || {};
+  const {foto, fuer, geprueft, favorit, vegetarisch, bild, ...r} = daten.rezepte[id] || {};
   entwurf = r.titel ? {...leererEntwurf(), ...klon(r), id} : leererEntwurf();
   entwurf.zutaten = entwurf.zutaten.map(x => ({...x, einheit:einheitRein(x.einheit), menge: x.menge == null ? '' : String(x.menge).replace('.', ',')}));
   urstand = JSON.stringify(entwurf);
@@ -358,7 +361,7 @@ function entwurfSichern() {
   for (const [i, s] of e.schritte.entries()) for (const m of s.matchAll(/\[([^\]]+)\]/g))
     if (!marke(m[1], e.zutaten)) return melden(`In Schritt ${i + 1} steht [${m[1]}]. Das fehlt bei den Zutaten.`);
   // Foto, Stern und Geprüft können sich inzwischen geändert haben, es zählt der jetzige Stand
-  Object.assign(e, {geprueft:false, fuer:[]}, nurFelder(daten.rezepte[id] || {}, ['geprueft','fuer','favorit','foto','beispiel']));
+  Object.assign(e, {geprueft:false, fuer:[]}, nurFelder(daten.rezepte[id] || {}, ['geprueft','fuer','favorit','vegetarisch','foto','beispiel']));
   delete e.id; delete e.neu;
   if (!speichern('rezepte', id, e)) return;
   entwurf = null; delete portionen[id]; delete erledigt[id]; location.hash = 'rezept-' + id; melden('Gespeichert.');
@@ -432,8 +435,8 @@ function anzahlFenster(id) {
   oeffnen('Wie viele?', `<p class="hinweis"><b>${esc(w.name)}</b>${w.notiz ? ', ' + esc(w.notiz) : ''}. Gilt nur für diesen Einkauf${w.anzahl ? `, üblich ${w.anzahl === 1 ? 'ist' : 'sind'} ${w.anzahl}` : ''}.</p><div class="zahlen">${Array.from({length:12}, (_, i) => i + 1).map(x => k('anzahl-nimm', id + '|' + x, x, '', gedrueckt(n === x))).join('')}</div>
   <label><span>Oder eine andere Zahl</span><input id="a-zahl" inputmode="numeric" maxlength="3" value="${n > 12 ? n : ''}"></label>`, k('anzahl-zahl', id, z('ok') + 'Übernehmen', 'knopf'));
 }
-function wareFenster(id, name = '') {
-  const w = id ? waren().find(x => x.id === id) : {name, kat:'sonst', laeden:[], notiz:'', dringend:false};
+function wareFenster(id, name = '', kat = 'sonst') {
+  const w = id ? waren().find(x => x.id === id) : {name, kat, laeden:[], notiz:'', dringend:false};
   bl = {id, name:w.name, kat:w.kat, laeden:[...w.laeden], foto:w.foto || '', anzahl:w.anzahl || 0};
   const von = [...new Set((w.mengen || []).map(m => m.von).filter(Boolean))];
   oeffnen(id ? 'Sache ändern' : 'Neue Sache', `<label><span>Name</span><input id="w-name" value="${esc(w.name)}"></label>
@@ -523,7 +526,7 @@ async function rezepteNehmen() {
 async function ankunftNehmen(ziel) {
   if (!ankunft) return; const {r, foto} = ankunft; ankunft = null;
   if (!ziel) r.titel = freierTitel(r.titel); const id = ziel || freieRezeptId(r.titel);
-  const alt = daten.rezepte[id], neu = {...r, beispiel:false, geprueft:false, fuer:[], neu:!alt || !!alt.neu, ...nurFelder(alt || {}, ['favorit', 'foto'])};
+  const alt = daten.rezepte[id], neu = {...nurFelder(alt || {}, ['vegetarisch']), ...r, beispiel:false, geprueft:false, fuer:[], neu:!alt || !!alt.neu, ...nurFelder(alt || {}, ['favorit', 'foto'])};
   if (foto && fotoGeht()) try { neu.foto = await fotoAblegen(alsBlob(foto)); } catch {}
   if (!speichern('rezepte', id, neu)) return;
   if (alt?.foto && alt.foto !== neu.foto && db) fotoLoeschen('rezepte/' + id, alt.foto);
@@ -840,7 +843,7 @@ const katOk = x => RUBRIKEN.some(r => r[0] === x) ? x : 'sonst', texte = x => re
 const stk = x => Math.min(999, Math.round(plus(x, 0)));
 const bildFeld = w => typeof w.foto === 'string' && FOTO.test(w.foto) ? {foto:w.foto} : {};
 const PRUEF = {
-  rezepte:r => txt(r.titel).trim() && {titel:txt(r.titel), zeit:plus(r.zeit, 30), portionen:plus(r.portionen, 4), geraete:reihe(r.geraete).filter(g => Object.hasOwn(GERAET, g)), notiz:txt(r.notiz, 3000), quelle:txt(r.quelle, 1000), beispiel:!!r.beispiel, ...(r.neu ? {neu:true} : {}), schritte:reihe(r.schritte).map(s => txt(s, 5000)).filter(Boolean),
+  rezepte:r => txt(r.titel).trim() && {titel:txt(r.titel), zeit:plus(r.zeit, 30), portionen:plus(r.portionen, 4), geraete:reihe(r.geraete).filter(g => Object.hasOwn(GERAET, g)), notiz:txt(r.notiz, 3000), quelle:txt(r.quelle, 1000), beispiel:!!r.beispiel, ...(r.neu ? {neu:true} : {}), ...(typeof r.vegetarisch === 'boolean' ? {vegetarisch:r.vegetarisch} : {}), schritte:reihe(r.schritte).map(s => txt(s, 5000)).filter(Boolean),
     zutaten:reihe(r.zutaten).filter(x => x && txt(x.name).trim()).map(x => ({name:txt(x.name), menge:plus(x.menge, null), einheit:txt(x.einheit, 30), kat:katOk(x.kat), ...(x.vorrat ? {vorrat:true} : {}), ...(x.fest ? {fest:true} : {}), ...(txt(x.eins) ? {eins:txt(x.eins)} : {})}))},
   fotos:f => typeof f === 'string' && FOTO.test(f) && f,
   angaben:a => ({fuer:texte(a.fuer), geprueft:!!a.geprueft, favorit:!!a.favorit, beispiel:!!a.beispiel}),
@@ -890,7 +893,7 @@ async function holenTun() {
   for (const id of new Set([...Object.keys(T.rezepte || {}), ...Object.keys(T.angaben || {}), ...Object.keys(T.fotos || {})])) {
     if (!gibt(id)) { ohne.add(id); continue; }
     plan.push(['rezepte', id, async () => {
-      const alt = daten.rezepte[id] || {fuer:[], geprueft:false}, neu = {...nurFelder(alt, ['fuer','geprueft','foto','favorit']), ...(T.rezepte?.[id] || alt), ...(T.angaben?.[id] || {})};
+      const alt = daten.rezepte[id] || {fuer:[], geprueft:false}, neu = {...nurFelder(alt, ['fuer','geprueft','foto','favorit','vegetarisch']), ...(T.rezepte?.[id] || alt), ...(T.angaben?.[id] || {})};
       if (T.fotos?.[id]) { if (!fotoGeht()) throw 0; if (alt.foto !== T.fotos[id]) neu.foto = await fotoAblegen(alsBlob(T.fotos[id])); }
       return neu;
     }]);
@@ -955,12 +958,13 @@ const tun = {
   fach:v => ui.fach = ui.fach === v ? '' : v,
   // Wer was mag, steht erst nach dem Prüfen fest. Beides zusammen fände nie etwas.
   'f-wer':v => { ui.wer = umschalten(ui.wer, v); if (ui.stand === 'nein') ui.stand = ''; },
-  'f-favorit':() => ui.favorit = !ui.favorit, 'f-stand':v => { ui.stand = ui.stand === v ? '' : v; if (ui.stand === 'nein') ui.wer = []; },
+  'f-favorit':() => ui.favorit = !ui.favorit, 'f-vegetarisch':() => ui.vegetarisch = !ui.vegetarisch, 'f-stand':v => { ui.stand = ui.stand === v ? '' : v; if (ui.stand === 'nein') ui.wer = []; },
+  vegetarisch:id => speichern('rezepte', id, {vegetarisch:!daten.rezepte[id].vegetarisch}, true),
   favorit:id => speichern('rezepte', id, {favorit:!daten.rezepte[id].favorit}, true),
   'fuer-n':v => { const i = v.lastIndexOf('|'); portionen[v.slice(0, i)] = +v.slice(i + 1); },
   'f-geraet':v => ui.geraete = umschalten(ui.geraete, v),
   'f-zeit':v => ui.zeit = ui.zeit === +v ? 0 : +v, 'f-zutat':v => ui.zutaten = umschalten(ui.zutaten, v),
-  'f-weg':() => { Object.assign(ui, {wer:[], geraete:[], zeit:0, zutaten:[], favorit:false, stand:'', suche:''}); zutatSuche = ''; },
+  'f-weg':() => { Object.assign(ui, {wer:[], geraete:[], zeit:0, zutaten:[], favorit:false, vegetarisch:false, stand:'', suche:''}); zutatSuche = ''; },
   mehr:id => portionen[id] = Math.min(99, zielPortionen(rezepte().find(r => r.id === id)) + 1),
   weniger:id => portionen[id] = Math.max(1, zielPortionen(rezepte().find(r => r.id === id)) - 1),
   schritt:i => { const id = ort().slice(7); erledigt[id] = umschalten(erledigt[id] || [], +i); },
@@ -979,7 +983,7 @@ const tun = {
     if (!speichern('waren', id, {imWagen:!w.imWagen, selbst:!w.imWagen, erledigt:false, dringend:false, ...LEER}, true)) return;
     if (w.imWagen) melden(`Aus dem Wagen genommen: ${w.name}`, 'Zurücklegen', () => speichern('waren', id, alt, true));
   },
-  ware:id => { wareFenster(id); return 1; }, 'ware-neu':v => { wareFenster('', v); return 1; },
+  ware:id => { wareFenster(id); return 1; }, 'ware-neu-in':kat => { wareFenster('', '', kat); return 1; }, 'ware-neu':v => { wareFenster('', v); return 1; },
   abschliessen:() => {
     const weg = waren().filter(w => w.imWagen && w.erledigt);
     for (const w of weg) if (!speichern('waren', w.id, {imWagen:false, erledigt:false, dringend:false, ...LEER}, true)) return;
@@ -1169,7 +1173,7 @@ if (!window.claude && !TEST && 'serviceWorker' in navigator) {
   }).catch(() => {});
 }
 Object.assign(tun, {update:() => { updateSuchen(); return 1; }, neues:() => { FuchsFenster.neuigkeiten(); return 1; }, weiter:() => { FuchsFenster.teilen(); return 1; }});
-window.Kochbuch = {TEST, version:VERSION, tun, k, z, esc, oeffnen, blatt, melden, testKopie, testLeeren, updateSuchen};
+window.Kochbuch = {$, ort, TEST, version:VERSION, tun, k, z, esc, oeffnen, blatt, melden, testKopie, testLeeren, updateSuchen};
 $('#mehr').innerHTML = z('zahnrad');
 const los = d => { if (d?.ui) { Object.assign(ui, d.ui); portionen = d.portionen || {}; erledigt = d.erledigt || {}; entwurf = d.entwurf || null; } zeichnen(); timerZeigen(); starten(); };
 if (heiss?.ready) heiss.ready(los); else los(heiss?.data);

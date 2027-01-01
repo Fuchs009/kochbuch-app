@@ -265,3 +265,29 @@ nav{border-top-width:1px;padding:4px 16px calc(4px + env(safe-area-inset-bottom,
 .form textarea{resize:none;overflow:hidden;display:block}.form .eine{min-height:46px}
 .einbau .rund{flex:none;margin:0 -8px 0 -4px}.gast{width:100%;height:auto;aspect-ratio:8/5;border-radius:12px;overflow:hidden}.gast>*{width:100%;height:100%;object-fit:cover;display:block}
 .wahl.rezepte label{grid-template-columns:26px 1fr auto}.wahl.rezepte label>span:last-child{font-weight:500;color:var(--leise);font-size:15px}
+/* Zeichen untereinander auf der Karte, vier Filter nebeneinander */
+.zeichen{position:absolute;right:0;top:0;display:grid}.zeichen .rund{width:44px;height:44px}.kartebox .zeichen .stern{position:static}.zeichen i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff}.zeichen i.ja{background:var(--gut)}.zeichen i.nein{background:var(--schlecht)}.zeichen i svg{width:17px;height:17px;stroke-width:2.600}
+.blatt{color:var(--leise)}.blatt[aria-pressed=true]{color:var(--gut)}.blatt[aria-pressed=true] .fl{fill:currentColor;fill-opacity:.3}
+.kartebox .karte{min-height:134px}@media(max-width:520px){.kartebox .text{padding-right:46px}.kartebox h3{padding-right:0}}
+@media(min-width:521px){.zeichen{right:10px;top:10px;gap:4px}.zeichen .rund{background:var(--bg)}}
+.stande{grid-template-columns:auto auto auto auto;gap:5px}.stande .chip{padding-inline:3px;gap:3px;font-size:13px}.stande .chip svg{width:15px;height:15px}
+.stande [data-a=f-vegetarisch][aria-pressed=true] svg{color:var(--gut)}
+@media(max-width:380px){.stande .chip svg{display:none}}@media(max-width:340px){.stande .chip{font-size:12px;padding-inline:1px}}@media(min-width:521px){.stande .chip{font-size:14px;padding-inline:8px}}
+
+/* Info-Knopf: Fragen und Antworten mit nachgebauten Knöpfen */
+#info{margin-left:auto;margin-right:-6px}
+.iweg{display:grid;grid-template-columns:1fr 16px 1fr 16px 1fr;gap:4px;align-items:center;text-align:center}.iweg>svg{width:16px;height:16px;color:var(--leise)}.iweg div{display:grid;justify-items:center;gap:2px;padding:10px 4px;border:1px solid var(--linie);border-radius:12px}.iweg b{font-size:15px}.iweg small{font-size:12px;color:var(--leise)}.iweg .an{background:var(--an);color:var(--anink);border-color:transparent}.iweg .an small{color:inherit}
+.info{display:grid;gap:8px}.info summary{gap:12px;line-height:1.25}.info summary svg{width:24px;height:24px;flex:none;color:var(--akzent)}.info summary .pfeil svg{color:inherit}
+.info ol{list-style:none;margin:0;padding:0 14px}.info li{display:grid;grid-template-columns:132px 1fr;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--linie);font-size:16px;line-height:1.35}
+.ibild{display:grid;place-items:center;min-height:56px;padding:8px 6px;border-radius:10px;background:var(--flaeche);overflow:hidden}.ireihe{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}.ireihe>svg{width:30px;height:30px;flex:none}.ireihe>svg[viewBox="0 0 24 24"]{width:16px;height:16px;color:var(--leise)}
+.ibild .knopf{min-height:38px;padding:6px 10px;font-size:13px;line-height:1.15;gap:5px;text-align:center}.ibild .knopf svg{width:18px;height:18px;flex:none}.ibild .chip{min-height:32px;padding:4px 9px;font-size:13px;gap:4px;background:var(--bg)}.ibild .chip svg{width:16px;height:16px;margin:0}.ibild .chip[data-an]{background:var(--an);color:var(--anink);border-color:transparent}
+.ifeld{display:inline-flex;align-items:center;gap:4px;padding:6px 9px;border:1px solid var(--linie);border-radius:8px;background:var(--bg);font-size:13px;line-height:1.25}.ifeld svg{width:15px;height:15px}
+.izeichen{display:grid;place-items:center;width:34px;height:34px;color:var(--akzent)}.izeichen svg{width:25px;height:25px}.izeichen.gold{color:#c98a12}.izeichen.gruen{color:var(--gut)}.izeichen.rot{color:var(--rot)}.izeichen.gold .fl{fill:currentColor}.izeichen.gruen .fl{fill:currentColor;fill-opacity:.3}
+.ikreis,.ihaken{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;background:var(--gut)}.ikreis svg,.ihaken svg{width:18px;height:18px;stroke-width:2.600}.ikreis.nein{background:var(--schlecht)}.ikreis.offen{background:none;border:2px solid var(--leise)}.ihaken{border-radius:6px;width:24px;height:24px;background:var(--an);color:var(--anink)}
+.izahl{font:600 24px/1.1 "Source Serif",Georgia,serif;color:var(--akzent);padding:0 6px}.igross{font-size:21px}
+.itipp{display:grid;grid-template-columns:22px 1fr;gap:10px;margin:0 14px 14px;padding:12px;border-radius:10px;background:var(--flaeche);font-size:15px;line-height:1.35}.itipp svg{width:22px;height:22px;color:var(--akzent)}
+@media(max-width:359px){.info li{grid-template-columns:112px 1fr;gap:10px}.ibild{padding-inline:4px}.ibild .knopf{padding-inline:6px;font-size:12px;gap:4px}}
+
+.leererubrik{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px 12px;margin:0}
+.info{grid-template-columns:minmax(0,1fr)}.info li>span:last-child,.itipp span{min-width:0;hyphens:auto;overflow-wrap:break-word}.info li{grid-template-columns:132px minmax(0,1fr)}@media(max-width:359px){.info li{grid-template-columns:112px minmax(0,1fr)}}
+.iweg div svg{width:26px;height:26px}.info summary>span:nth-of-type(1){flex:1;min-width:0}.ibild .kupfer{background:var(--rotfl);color:#fff}

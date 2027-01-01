@@ -2,6 +2,14 @@
    Nach dem Gleichheitszeichen steht reines JSON bis zur Zeile mit "];", weil die alte Version diese Datei vor dem Update liest.
    Aufbau: [Version, Datum, [[Art (neu, anders, behoben), Symbol, Titel, Text], ...]] */
 window.FUCHS_NEUIGKEITEN=[
+["1.5.0","01.01.2027",[
+ ["neu", "🌿", "Vegetarisch", "Tippt bei einem Rezept auf das Blatt, dann gilt es als vegetarisch. Oben könnt ihr danach filtern."],
+ ["neu", "ℹ️", "Info auf jeder Seite", "Oben gibt es jetzt ein i. Dahinter stehen Fragen und Antworten mit Bildern, passend zu der Seite, auf der ihr gerade seid."],
+ ["anders", "✅", "Drei Zeichen untereinander", "Rechts auf jeder Karte stehen jetzt geprüft, Favorit und vegetarisch. Ein Tipp darauf ändert es."],
+ ["neu", "🍫", "Rubrik Süßes", "Beim Einkauf gibt es jetzt Süßes. Unter „Auswählen“ seht ihr nun alle Rubriken, auch leere, und könnt dort gleich etwas anlegen. Sonstiges heißt jetzt Verschiedenes."],
+ ["anders", "🦊", "Der Fuchs", "Er trägt eine kleinere Mütze und hat den Kochlöffel weggelegt."],
+ ["neu", "🔌", "Mixer und Grill", "Bei den Geräten gibt es zwei mehr, und der Herd zeigt jetzt ein Kochfeld mit vier Platten."]
+]],
 ["1.4.0","01.01.2027",[
  ["neu", "📥", "Neue Rezepte", "Rezepte aus einer Datei liegen ganz unten unter „Neue Rezepte“. Habt ihr eins angepasst und gespeichert oder geprüft, steht es oben bei den anderen. Eure eigenen Rezepte bleiben dabei, wie sie sind."],
  ["anders", "🍲", "Erst der Topf, dann euer Foto", "Jedes Rezept zeigt den dampfenden Topf, bis ihr ein eigenes Foto macht. Bilder zum Auswählen gibt es nicht mehr."],
