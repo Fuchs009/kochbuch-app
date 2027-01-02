@@ -303,3 +303,7 @@ nav{border-top-width:1px;padding:4px 16px calc(4px + env(safe-area-inset-bottom,
 .kartebox{content-visibility:auto;contain-intrinsic-height:auto 340px}@media(max-width:520px){.kartebox{contain-intrinsic-height:auto 136px}}
 /* Lange Wörter brechen um, viele Timer verdecken nicht den ganzen Bildschirm */
 h1,h2,h3,.rezept li,.rezept p,.gangname{overflow-wrap:anywhere}.kopfinfo h2{hyphens:auto;max-width:100%}#timer{max-height:36dvh;overflow-y:auto}.wahl small{display:block;color:var(--leise);font-weight:500;font-size:14px}.wahl svg~span{overflow-wrap:anywhere}.wahl svg~span:last-child{max-width:36vw;text-align:right}
+/* Filter in zwei Stufen: hell = ist dabei, dunkel = nur das. Das Plus für ein neues Rezept ist grün. */
+.kachel[data-stufe=dabei]{background:#cfe3df;color:#102726;border-color:#8fb8b1}.kachel[data-stufe=nur]{background:var(--haupt);color:#fff;border-color:var(--haupt)}
+.suche [data-a=neu],.ibild .gruenplus{background:#2f8f5b;color:#fff}
+.ibild .itipp{display:inline-block;padding:4px 10px;border-radius:8px;font-size:13px;font-weight:600;background:#cfe3df;color:#102726}.ibild .itipp.nur{background:var(--haupt);color:#fff}

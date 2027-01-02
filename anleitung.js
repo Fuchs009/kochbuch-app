@@ -7,7 +7,7 @@
   const sache = (n, kat) => wareBild(n, kat), geraet = g => svg48(GERAET[g].bild), gesicht = i => `<svg viewBox="0 0 48 48">${anfang(['Papa', 'Mama', 'Tochter', 'Sohn'][i], i)}</svg>`, pfeil = z('vor');
 
   const EINTRAGEN = ['plus', 'Wie trage ich ein Rezept ein?', [
-    [taste('plus', '', 'kupfer'), 'Bei den Rezepten oben auf das Plus tippen.'],
+    [taste('plus', '', 'gruenplus'), 'Bei den Rezepten oben auf das Plus tippen.'],
     [reihe(geraet('herd'), geraet('backofen'), geraet('mixer')), 'Name, Minuten und Personen eintragen. Jeden Namen gibt es nur einmal. Dann antippen, welche Geräte ihr braucht.'],
     [reihe(sache('Mehl', 'vorrat'), feld('250'), feld('g')), 'Jede Zutat bekommt Menge, Einheit und Rubrik. Die Rubrik sortiert sie später beim Einkaufen.'],
     [feld('Für den Teig'), 'Mehrere Teile? „Überschrift dazu“ teilt die Zutaten in Gruppen. Mit dem Pfeil rückt sie nach oben.'],
@@ -20,7 +20,7 @@
     [feld('[Milch 50] zugeben'), 'Mit Zahl kommt nur ein Teil davon: <b>50 ml Milch</b>. Auch [Mehl 500 g] geht.']],
     'Der Name in der Klammer muss genauso heißen wie bei den Zutaten. Die Mengen rechnen sich für mehr oder weniger Personen mit um.'];
   const DATEI = ['hochladen', 'Wie hole ich Rezepte aus einer Datei?', [
-    [taste('plus', '', 'kupfer'), 'Auf das Plus tippen.'],
+    [taste('plus', '', 'gruenplus'), 'Auf das Plus tippen.'],
     [hell('hochladen', 'Aus Datei'), '„Rezept aus Datei holen“ antippen und die Datei auswählen.'],
     [taste('ok', 'Übernehmen'), 'Anhaken, was ihr haben wollt, und übernehmen.'],
     [rund('buch'), 'Mehrere Rezepte stehen danach ganz unten bei „Neue Rezepte“. Nach dem Speichern oder Prüfen rücken sie nach oben.']],
@@ -54,10 +54,11 @@
         'Ihr könnt so viele antippen, wie passen. Noch ein Tipp nimmt das Zeichen wieder weg.'],
       ['lupe', 'Wie finde ich das richtige Gericht?', [
         [feld(z('lupe') + 'Nudeln'), 'Oben einen Namen oder eine Zutat eintippen. Mehrere Wörter gehen auch, zum Beispiel „Nudeln Tomate“.'],
-        [reihe(gesicht(0), gesicht(3)), '<b>Wer?</b> Nur was genau die Ausgewählten mögen. Mag es noch jemand, erscheint es nicht.'],
-        [reihe(geraet('herd'), geraet('grill')), '<b>Geräte:</b> Nur Rezepte, bei denen das Gerät hinterlegt ist. Bei mehreren müssen alle dabei sein.'],
+        ['<span class="itipp">Papa</span>', '<b>Einmal tippen, hell:</b> Papa ist dabei, andere dürfen es auch mögen. Bei mehreren müssen alle dabei sein.'],
+        ['<span class="itipp nur">Papa</span>', '<b>Zweimal tippen, dunkel:</b> Nur Papa, sonst niemand. Sind mehrere gewählt, genau diese. Noch ein Tipp schaltet aus.'],
+        [reihe(geraet('herd'), geraet('grill')), '<b>Geräte</b> gehen genauso. Hell: wird gebraucht. Dunkel: nur das und kein anderes Gerät.'],
         [reihe(sache('Kartoffeln', 'gemuese'), sache('Milch', 'kuehl')), '<b>Zutaten:</b> Nur Rezepte, in denen alle gewählten Zutaten vorkommen.'],
-        [reihe(zart('vegetarisch'), zart('fisch')), '<b>Art:</b> Alles, was mindestens eins der gewählten Zeichen hat.'],
+        [reihe(zart('vegetarisch'), zart('fisch')), '<b>Art:</b> Hell heißt, das Zeichen ist dabei, bei mehreren reicht eins. Dunkel heißt, nur das.'],
         [reihe(chip('Geprüft', 1), chip('Favoriten', 1)), 'Auch das lässt sich dazu antippen.']],
         'Fehlt ein Rezept? Dann ist meist noch ein Filter an. „Filter löschen“ zeigt wieder alle.'],
       PRUEFEN, DATEI]],
